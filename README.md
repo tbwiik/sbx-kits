@@ -68,7 +68,20 @@ sbx secret set-custom \
   --command 'gh auth token'
 ```
 
-### 3. Create the sandbox
+### 3. Allow this repository as a kit source
+
+By default sbx only loads remote kits from `docker.io/` and `dhi.io/`. Add this
+repository to the allowlist, keeping your existing entries
+(`sbx settings get kit.allowedSources`):
+
+```sh
+sbx settings set kit.allowedSources '["docker.io/","dhi.io/","github.com/tbwiik/sbx-kits"]'
+```
+
+Alternatively, clone the repository and pass local paths instead, e.g.
+`--kit ../sbx-kits/uv`. Local paths must start with `./` or `../`.
+
+### 4. Create the sandbox
 
 Run from your project checkout:
 
@@ -89,7 +102,7 @@ Kits are applied when a sandbox is created. To use them with an existing
 sandbox, recreate it (`sbx rm <name>`). `sbx kit add <name> <kit>` applies
 the git and network setup but not the agent instructions.
 
-### 4. Verify
+### 5. Verify
 
 Inside the sandbox:
 
