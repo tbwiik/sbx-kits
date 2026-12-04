@@ -1,0 +1,68 @@
+# syntax=docker/sandbox-kit:3
+#
+# Ships uv/uvx and the egress uv needs to install Python and packages.
+#
+# The project virtualenv is placed outside the workspace by default: the
+# workspace is the host checkout, and its `.venv` holds host (e.g. macOS)
+# binaries that a Linux `uv sync` would otherwise overwrite.
+schemaVersion: "3"
+kind: mixin
+displayName: uv
+description: >-
+  uv and uvx from Astral's release image, with network access to PyPI and to
+  the hosts uv downloads managed Python builds from.
+sourceUrl: https://github.com/astral-sh/uv
+licenses: [MIT, Apache-2.0]
+version: "1.0.0"
+
+args:
+  version:
+    default: "0.13.12"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: uv release to install
+    buildArg: UV_VERSION
+  projectEnvironment:
+    default: /home/agent/.venv
+    pattern: '^/.+$'
+    description: >-
+      Absolute path of the project virtualenv (UV_PROJECT_ENVIRONMENT), kept
+      off the mounted workspace
+    env: UV_PROJECT_ENVIRONMENT
+
+provides: ["uv@${{ kit.args.version }}"]
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          # Packages.
+          - pypi.org:443
+          - files.pythonhosted.org:443
+          # Installer script, uv releases and managed Python builds.
+          - astral.sh:443
+          - releases.astral.sh:443
+          - python-build-standalone.astral.sh:443
+          # Fallback for Python builds and git dependencies.
+          - github.com:443
+          - objects.githubusercontent.com:443
+          - release-assets.githubusercontent.com:443
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        `uv` and `uvx` are on PATH. No system Python is installed; uv downloads a
+        managed Python on demand (`uv python install` or implicitly on `uv sync`).
+
+        - The project virtualenv lives at `$UV_PROJECT_ENVIRONMENT`, not in the
+          workspace. Do not create or modify the workspace `.venv`; it belongs to
+          the host. Use `uv run <cmd>` instead of activating environments.
+        - Typical flow: `uv sync --all-groups`, then `uv run pytest ...` or
+          `uv run just <recipe>`.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config:
+      <<: *agent-context
+      delivery: inline
