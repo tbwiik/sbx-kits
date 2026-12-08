@@ -8,6 +8,7 @@ projects hosted on GitHub, such as [equinor/ert](https://github.com/equinor/ert)
 | --- | --- |
 | [`github-https`](github-https/github-https.yaml) | Rewrites SSH GitHub remotes (`git@github.com:…`, `ssh://git@github.com/…`) to HTTPS inside the sandbox, sets `gh` to HTTPS, allows the GitHub hosts, passes through your git identity, and tells the agent how GitHub access is scoped. Your host keeps using SSH. |
 | [`uv`](uv/uv.yaml) | Installs `uv`/`uvx`, allows PyPI and the hosts uv downloads Python from, and keeps the project virtualenv out of the workspace (`UV_PROJECT_ENVIRONMENT=/home/agent/.venv`), so your host `.venv` is untouched. |
+| [`ert`](ert/ert.yaml) | Installs the system libraries PyQt6 needs (GLib, GL/EGL, xkbcommon, D-Bus, fontconfig) with apt when the sandbox is created, sets `QT_QPA_PLATFORM=offscreen`, adds the sandbox's own hostname and IP to `NO_PROXY` so ert can reach its local storage server, and tells the agent how to run ert's tests and linters. Without it, ert's tests fail at startup because Qt cannot load. |
 
 SSH is blocked in sandboxes, which is why the `github-https` kit exists. If your
 remotes already use HTTPS, the rewrite does nothing.
@@ -89,8 +90,12 @@ Run from your project checkout:
 cd path/to/ert
 sbx run copilot \
   --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=github-https" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=uv"
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=uv" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=ert"
 ```
+
+The `ert` kit is only needed for ert (or other PyQt6 projects). Its apt install
+adds about 30 seconds to sandbox creation.
 
 - Add `--name <name>` to choose the sandbox name.
 - Add `--clone` to give the agent a private clone instead of a read-write mount
@@ -112,6 +117,9 @@ git remote -v                                 # https:// URLs
 git push --dry-run origin HEAD:sbx-test       # succeeds for your fork
 uv --version
 uv sync --all-groups && uv run pytest -x ...
+echo "$QT_QPA_PLATFORM"                       # offscreen (ert kit)
+uv run pytest tests/ert/ui_tests/gui/test_export_dialog.py  # Qt works
+uv run pre-commit run --files <files>         # ruff, via pre-commit
 ```
 
 ## Options
@@ -121,6 +129,12 @@ The `uv` kit takes arguments:
 ```sh
 --kit-arg uv.version=0.13.12                       # uv release (default 0.13.12)
 --kit-arg uv.projectEnvironment=/home/agent/.venv  # virtualenv location
+```
+
+The `ert` kit takes:
+
+```sh
+--kit-arg ert.qtPlatform=offscreen                 # QT_QPA_PLATFORM (default offscreen)
 ```
 
 ## Known limitations
@@ -134,5 +148,16 @@ The `uv` kit takes arguments:
 - **Copilot "Connected Connectors could not be loaded":** a harmless startup
   warning with a fork-scoped token. MCP servers, including the GitHub MCP
   server, still work.
-- **GUI tests** (e.g. Qt) are untested; the base image probably lacks
-  display libraries.
+- **Qt/GUI tests** need the `ert` kit: the sandbox base image (Debian) ships
+  none of the libraries Qt loads. The package list is maintained in the kit
+  rather than taken from ert's CI, because GitHub's Ubuntu runners already
+  ship most of these libraries and ert's CI installs only `libegl1`.
+- **ruff** is not an ert dependency group; ert runs it through pre-commit. Use
+  `uv run pre-commit run …` rather than `uv run ruff`.
+- **ert storage server behind the proxy:** sbx sends HTTP(S) through a proxy
+  and only exempts `localhost`. ert's client reaches its local storage server
+  by the sandbox's hostname and IP, so without the `ert` kit those requests hit
+  the proxy and fail ("None of the URLs provided for the ert storage server
+  worked"). The kit adds just those addresses to `NO_PROXY` for bash commands.
+  This opens no outside access: sbx blocks direct connections that the network
+  policy does not allow.

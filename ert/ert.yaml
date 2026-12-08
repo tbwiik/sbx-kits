@@ -1,0 +1,116 @@
+# syntax=docker/sandbox-kit:3
+#
+# Makes ert's test suite run in a sandbox. ert's GUI and its pytest setup
+# import PyQt6, whose Qt libraries link against system libraries the sandbox
+# base image (Docker Hardened Images, Debian) does not ship. They are
+# installed with apt when the sandbox is created: an overlay cannot carry a
+# package's dpkg state and shared-library closure, so apt in a mixin has to
+# be a create-time hook. Qt is pointed at its offscreen platform, since the
+# sandbox has no display. Finally, the sandbox's own hostname and IP are
+# exempted from the HTTP proxy so ert can reach its local storage server.
+#
+# No `requires` on purpose: the hook probes for apt-get itself and fails with
+# a clear message on a base without it.
+schemaVersion: "3"
+kind: mixin
+displayName: ert
+description: >-
+  System libraries PyQt6 needs (GL, EGL, GLib, xkbcommon, D-Bus, fontconfig)
+  and Qt's offscreen platform, so ert's tests, including GUI tests, run in
+  the sandbox, and lets ert reach its local storage server past the proxy.
+sourceUrl: https://github.com/equinor/ert
+version: "1.0.0"
+
+args:
+  qtPlatform:
+    default: offscreen
+    pattern: '^[a-z0-9_-]+$'
+    description: >-
+      Qt platform plugin (QT_QPA_PLATFORM); the sandbox has no display, so
+      keep it headless
+    env: QT_QPA_PLATFORM
+
+provides: ["ert-deps@1.0.0"]
+
+capabilities:
+  # Debian and DHI package repositories, reached by the apt hook below.
+  # Portless on purpose: apt mirrors may answer on port 80 or 443.
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - deb.debian.org
+          - dhi.io
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Install the system libraries PyQt6 needs
+          user: "0"
+          command: |
+            set -eu
+            if ! command -v apt-get >/dev/null 2>&1; then
+              echo "ert kit: apt-get not found; this kit needs a Debian-based workload" >&2
+              exit 1
+            fi
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends \
+              libglib2.0-0 libgl1 libegl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+            rm -rf /var/lib/apt/lists/*
+
+      startup:
+        # sbx routes HTTP(S) through its proxy via HTTP(S)_PROXY. ert's
+        # client reaches its own local storage server by this sandbox's
+        # hostname and IP, which the default NO_PROXY does not list, so those
+        # requests go to the proxy and fail. Exempt only this sandbox's own
+        # addresses; the network policy still applies to all other traffic.
+        # The line goes into the file BASH_ENV sources before every bash
+        # command, and is rewritten on each start since the IP can change.
+        - description: Exempt this sandbox's own hostname and IP from the HTTP proxy
+          command: |
+            set -eu
+            file=/etc/sandbox-persistent.sh
+            tag='# sbx-kit:ert'
+            name=$(cat /proc/sys/kernel/hostname)
+            fqdn=$(getent hosts "$name" | awk '{ print $2; exit }')
+            ip=$(ip -4 route get 10.255.255.255 2>/dev/null \
+              | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }')
+            self=$(printf '%s\n' "$name" "$fqdn" "$ip" | awk 'NF && !seen[$0]++' | paste -sd, -)
+            [ -n "$self" ] || exit 0
+            touch "$file"
+            kept=$(grep -vF "$tag" "$file" || true)
+            {
+              [ -z "$kept" ] || printf '%s\n' "$kept"
+              printf 'case ",${NO_PROXY:-}," in *",%s,"*) ;; *) export NO_PROXY="${NO_PROXY:+$NO_PROXY,}%s" no_proxy="${no_proxy:+$no_proxy,}%s" ;; esac %s\n' \
+                "$name" "$self" "$self" "$tag"
+            } > "$file"
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        This sandbox is set up for ert (equinor/ert) development:
+
+        - The system libraries PyQt6 needs are installed, and `QT_QPA_PLATFORM`
+          is set to `offscreen`, so Qt and GUI tests run without a display. Do
+          not install more system packages for Qt unless a test fails on a
+          missing `lib*.so`.
+        - HTTP(S) goes through a proxy. This sandbox's own hostname and IP are
+          added to `NO_PROXY` (via `/etc/sandbox-persistent.sh`) so ert's client
+          can reach its local storage server. If ert reports "None of the URLs
+          provided for the ert storage server worked", check that `NO_PROXY`
+          lists them rather than changing ert.
+        - Install the project with all dependency groups so `pytest`, `pytest-qt`
+          and `pre-commit` are available: `uv sync --all-groups`. Run tests with
+          `uv run pytest tests/ert/...`.
+        - `ruff` is not a project dependency; it runs through pre-commit at the
+          version pinned in `.pre-commit-config.yaml`:
+          `uv run pre-commit run --files <changed files>` (or
+          `uv run pre-commit run ruff-check --files ...` for ruff only).
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config:
+      <<: *agent-context
+      delivery: inline
