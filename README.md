@@ -8,7 +8,8 @@ projects hosted on GitHub, such as [equinor/ert](https://github.com/equinor/ert)
 | --- | --- |
 | [`github-https`](github-https/github-https.yaml) | Rewrites SSH GitHub remotes (`git@github.com:…`, `ssh://git@github.com/…`) to HTTPS inside the sandbox, sets `gh` to HTTPS, allows the GitHub hosts, passes through your git identity, and tells the agent how GitHub access is scoped. Your host keeps using SSH. |
 | [`uv`](uv/uv.yaml) | Installs `uv`/`uvx`, allows PyPI and the hosts uv downloads Python from, and keeps the project virtualenv out of the workspace (`UV_PROJECT_ENVIRONMENT=/home/agent/.venv`), so your host `.venv` is untouched. |
-| [`ert`](ert/ert.yaml) | Installs the system libraries PyQt6 needs (GLib, GL/EGL, xkbcommon, D-Bus, fontconfig) with apt when the sandbox is created, sets `QT_QPA_PLATFORM=offscreen`, adds the sandbox's own hostname and IP to `NO_PROXY` so ert can reach its local storage server, and tells the agent how to run ert's tests and linters. Without it, ert's tests fail at startup because Qt cannot load. |
+| [`pre-commit`](pre-commit/pre-commit.yaml) | Runs the repository's pre-commit hooks on `git commit` and `git push` in every repository in the sandbox, without writing to the workspace's `.git/hooks` (they belong to your host checkout). Puts `pre-commit` and `ruff` on PATH; `ruff` runs at the version pinned for the repository's `ruff-pre-commit` hook. Hook environments are installed in the background when the sandbox starts. Needs the `uv` kit. |
+| [`ert`](ert/ert.yaml) | Installs the system libraries PyQt6 needs (GLib, GL/EGL, xkbcommon, D-Bus, fontconfig) with apt when the sandbox is created, sets `QT_QPA_PLATFORM=offscreen`, adds the sandbox's own hostname and IP to `NO_PROXY` so ert can reach its local storage server, allows the Go download hosts ert's `actionlint` pre-commit hook needs, and tells the agent how to run ert's tests. Without it, ert's tests fail at startup because Qt cannot load. |
 
 SSH is blocked in sandboxes, which is why the `github-https` kit exists. If your
 remotes already use HTTPS, the rewrite does nothing.
@@ -91,6 +92,7 @@ cd path/to/ert
 sbx run copilot \
   --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=github-https" \
   --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=uv" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=pre-commit" \
   --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=ert"
 ```
 
@@ -119,7 +121,9 @@ uv --version
 uv sync --all-groups && uv run pytest -x ...
 echo "$QT_QPA_PLATFORM"                       # offscreen (ert kit)
 uv run pytest tests/ert/ui_tests/gui/test_export_dialog.py  # Qt works
-uv run pre-commit run --files <files>         # ruff, via pre-commit
+git config core.hooksPath                     # /usr/local/share/sbx-pre-commit/hooks
+ruff --version                                # version pinned in .pre-commit-config.yaml
+pre-commit run --files <files>
 ```
 
 ## Options
@@ -129,6 +133,12 @@ The `uv` kit takes arguments:
 ```sh
 --kit-arg uv.version=0.13.12                       # uv release (default 0.13.12)
 --kit-arg uv.projectEnvironment=/home/agent/.venv  # virtualenv location
+```
+
+The `pre-commit` kit takes:
+
+```sh
+--kit-arg pre-commit.version=4.7.0                 # used when the project venv has no pre-commit
 ```
 
 The `ert` kit takes:
@@ -152,8 +162,16 @@ The `ert` kit takes:
   none of the libraries Qt loads. The package list is maintained in the kit
   rather than taken from ert's CI, because GitHub's Ubuntu runners already
   ship most of these libraries and ert's CI installs only `libegl1`.
-- **ruff** is not an ert dependency group; ert runs it through pre-commit. Use
-  `uv run pre-commit run …` rather than `uv run ruff`.
+- **Repository hooks in `.git/hooks`** do not run inside the sandbox: the
+  `pre-commit` kit sets `core.hooksPath` in the sandbox's git config, so git
+  uses the kit's `pre-commit` and `pre-push` hooks instead. Hooks installed
+  by `pre-commit install` on the host are replaced by equivalents; others,
+  such as Git LFS hooks, are skipped. A repository that sets `core.hooksPath`
+  itself keeps its own hooks, and the kit's hooks do not run there.
+- **First commit after creating a sandbox** may wait for hook environments
+  that are still being installed in the background (a few minutes for ert,
+  including a Go toolchain for `actionlint`). Progress is logged to
+  `/tmp/sbx-pre-commit-install-hooks.log`.
 - **ert storage server behind the proxy:** sbx sends HTTP(S) through a proxy
   and only exempts `localhost`. ert's client reaches its local storage server
   by the sandbox's hostname and IP, so without the `ert` kit those requests hit

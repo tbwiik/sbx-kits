@@ -1,0 +1,12 @@
+#!/bin/sh
+# Git hook installed sandbox-wide (git's core.hooksPath) by the pre-commit
+# kit, so every repository in the sandbox runs its pre-commit configuration
+# without `pre-commit install` writing into the workspace's .git/hooks, which
+# belongs to the host. The hook type is taken from the name git invoked.
+# Git runs these hooks from the top of the work tree.
+[ -f .pre-commit-config.yaml ] || exit 0
+exec pre-commit hook-impl \
+  --config=.pre-commit-config.yaml \
+  --hook-type="$(basename "$0")" \
+  --hook-dir="$(cd "$(dirname "$0")" && pwd)" \
+  -- "$@"

@@ -1,0 +1,11 @@
+#!/bin/sh
+# pre-commit for the sandbox. Uses the project's own pre-commit when it is
+# installed in the project virtualenv, so its version follows the project's
+# lock file; otherwise runs the kit's pinned release through uvx.
+set -eu
+
+venv=${UV_PROJECT_ENVIRONMENT:-}
+if [ -n "$venv" ] && [ -x "$venv/bin/pre-commit" ]; then
+  exec "$venv/bin/pre-commit" "$@"
+fi
+exec uvx --from "pre-commit==${SBX_PRE_COMMIT_VERSION:?}" pre-commit "$@"

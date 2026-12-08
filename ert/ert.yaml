@@ -7,7 +7,8 @@
 # package's dpkg state and shared-library closure, so apt in a mixin has to
 # be a create-time hook. Qt is pointed at its offscreen platform, since the
 # sandbox has no display. Finally, the sandbox's own hostname and IP are
-# exempted from the HTTP proxy so ert can reach its local storage server.
+# exempted from the HTTP proxy so ert can reach its local storage server, and
+# the Go download hosts are allowed for ert's actionlint pre-commit hook.
 #
 # No `requires` on purpose: the hook probes for apt-get itself and fails with
 # a clear message on a base without it.
@@ -41,6 +42,15 @@ capabilities:
         allow:
           - deb.debian.org
           - dhi.io
+      runtime:
+        allow:
+          # ert's actionlint pre-commit hook is a Go hook: pre-commit
+          # downloads a Go toolchain and builds actionlint from its module.
+          - go.dev:443
+          - dl.google.com:443
+          - proxy.golang.org:443
+          - sum.golang.org:443
+          - storage.googleapis.com:443
 
   - type: com.docker.sandbox/lifecycle@1
     config:
@@ -101,13 +111,11 @@ capabilities:
           can reach its local storage server. If ert reports "None of the URLs
           provided for the ert storage server worked", check that `NO_PROXY`
           lists them rather than changing ert.
-        - Install the project with all dependency groups so `pytest`, `pytest-qt`
-          and `pre-commit` are available: `uv sync --all-groups`. Run tests with
+        - Install the project with all dependency groups so `pytest` and
+          `pytest-qt` are available: `uv sync --all-groups`. Run tests with
           `uv run pytest tests/ert/...`.
-        - `ruff` is not a project dependency; it runs through pre-commit at the
-          version pinned in `.pre-commit-config.yaml`:
-          `uv run pre-commit run --files <changed files>` (or
-          `uv run pre-commit run ruff-check --files ...` for ruff only).
+        - ert's pre-push hook runs the rapid test suite
+          (`uv run --all-groups just rapid-tests`), so pushes take a while.
 
   - type: com.docker.sandbox/agent-context@2
     optional: true

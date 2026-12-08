@@ -1,0 +1,27 @@
+#!/bin/sh
+# ruff for the sandbox. Uses the project's own ruff when it is installed in
+# the project virtualenv. Otherwise runs ruff through uvx at the version the
+# repository pins for its ruff-pre-commit hook, so `ruff` and the commit hook
+# agree; without such a pin, the latest release.
+set -eu
+
+venv=${UV_PROJECT_ENVIRONMENT:-}
+if [ -n "$venv" ] && [ -x "$venv/bin/ruff" ]; then
+  exec "$venv/bin/ruff" "$@"
+fi
+
+version=
+if root=$(git rev-parse --show-toplevel 2>/dev/null) \
+  && [ -f "$root/.pre-commit-config.yaml" ]; then
+  version=$(awk '
+    /repo:/ { found = ($0 ~ /astral-sh\/ruff-pre-commit/); next }
+    found && /rev:/ {
+      sub(/#.*/, ""); sub(/.*rev:/, ""); gsub(/["'\'' \t]/, ""); sub(/^v/, "")
+      print; exit
+    }
+  ' "$root/.pre-commit-config.yaml")
+  case $version in
+    *[!0-9A-Za-z.+-]* | "") version= ;;
+  esac
+fi
+exec uvx "ruff${version:+@$version}" "$@"
