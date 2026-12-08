@@ -14,6 +14,29 @@ projects hosted on GitHub, such as [equinor/ert](https://github.com/equinor/ert)
 SSH is blocked in sandboxes, which is why the `github-https` kit exists. If your
 remotes already use HTTPS, the rewrite does nothing.
 
+## TL;DR
+
+1. Create a fine-grained GitHub token for your fork with Contents and Pull
+   requests read/write, plus the Copilot Requests account permission
+   ([details](#1-create-a-fine-grained-personal-access-token)).
+2. Store it, allow this repository as a kit source, and start the sandbox
+   from your ert checkout:
+
+```sh
+sbx secret set github            # paste the token
+sbx settings set kit.allowedSources '["docker.io/","dhi.io/","github.com/tbwiik/sbx-kits"]'
+
+cd path/to/ert
+sbx run copilot \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.2&dir=github-https" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.2&dir=uv" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.2&dir=pre-commit" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.2&dir=ert"
+```
+
+The settings command replaces the list, so add any sources you already
+allow. The sections below explain each step.
+
 ## Requirements
 
 - `sbx` 0.51 or newer (tested with 0.55), logged in with `sbx login`.
