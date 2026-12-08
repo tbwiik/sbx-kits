@@ -90,10 +90,10 @@ Run from your project checkout:
 ```sh
 cd path/to/ert
 sbx run copilot \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=github-https" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=uv" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=pre-commit" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=ert"
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.1&dir=github-https" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.1&dir=uv" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.1&dir=pre-commit" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.1&dir=ert"
 ```
 
 The `ert` kit is only needed for ert (or other PyQt6 projects). Its apt install
