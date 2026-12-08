@@ -2,73 +2,26 @@
 #
 # Makes ert's test suite run in a sandbox. ert's GUI and its pytest setup
 # import PyQt6, whose Qt libraries link against system libraries the sandbox
-# base image (Docker Hardened Images, Debian) does not ship. They are
-# installed with apt when the sandbox is created: an overlay cannot carry a
-# package's dpkg state and shared-library closure, so apt in a mixin has to
-# be a create-time hook. Qt is pointed at its offscreen platform, since the
-# sandbox has no display. Finally, the sandbox's own hostname and IP are
-# exempted from the HTTP proxy so ert can reach its local storage server, and
-# the Go download hosts are allowed for ert's actionlint pre-commit hook.
+# base image does not ship. The kit's layer carries those libraries and a
+# font, and points Qt at its offscreen platform, since the sandbox has no
+# display. The sandbox's own hostname and IP are exempted from the HTTP proxy
+# so ert can reach its local storage server.
 #
-# No `requires` on purpose: the hook probes for apt-get itself and fails with
-# a clear message on a base without it.
+# ert's actionlint pre-commit hook is skipped: pre-commit would download a
+# Go toolchain and build it, which needs several more hosts and minutes. CI
+# still runs it.
 schemaVersion: "3"
 kind: mixin
 displayName: ert
 description: >-
-  System libraries PyQt6 needs (GL, EGL, GLib, xkbcommon, D-Bus, fontconfig)
-  and Qt's offscreen platform, so ert's tests, including GUI tests, run in
-  the sandbox, and lets ert reach its local storage server past the proxy.
+  System libraries PyQt6 needs and Qt's offscreen platform, so ert's tests,
+  including GUI tests, run in the sandbox, and lets ert reach its local
+  storage server past the proxy.
 sourceUrl: https://github.com/equinor/ert
-version: "1.0.0"
-
-args:
-  qtPlatform:
-    default: offscreen
-    pattern: '^[a-z0-9_-]+$'
-    description: >-
-      Qt platform plugin (QT_QPA_PLATFORM); the sandbox has no display, so
-      keep it headless
-    env: QT_QPA_PLATFORM
-
-provides: ["ert-deps@1.0.0"]
 
 capabilities:
-  # Debian and DHI package repositories, reached by the apt hook below.
-  # Portless on purpose: apt mirrors may answer on port 80 or 443.
-  - type: com.docker.sandbox/network-policy@1
-    config:
-      install:
-        allow:
-          - deb.debian.org
-          - dhi.io
-      runtime:
-        allow:
-          # ert's actionlint pre-commit hook is a Go hook: pre-commit
-          # downloads a Go toolchain and builds actionlint from its module.
-          - go.dev:443
-          - dl.google.com:443
-          - proxy.golang.org:443
-          - sum.golang.org:443
-          - storage.googleapis.com:443
-
   - type: com.docker.sandbox/lifecycle@1
     config:
-      install:
-        - description: Install the system libraries PyQt6 needs
-          user: "0"
-          command: |
-            set -eu
-            if ! command -v apt-get >/dev/null 2>&1; then
-              echo "ert kit: apt-get not found; this kit needs a Debian-based workload" >&2
-              exit 1
-            fi
-            export DEBIAN_FRONTEND=noninteractive
-            apt-get update -qq
-            apt-get install -y -qq --no-install-recommends \
-              libglib2.0-0 libgl1 libegl1 libxkbcommon0 libdbus-1-3 libfontconfig1
-            rm -rf /var/lib/apt/lists/*
-
       startup:
         # sbx routes HTTP(S) through its proxy via HTTP(S)_PROXY. ert's
         # client reaches its own local storage server by this sandbox's
@@ -96,16 +49,15 @@ capabilities:
                 "$name" "$self" "$self" "$tag"
             } > "$file"
 
-  - type: com.docker.sandbox/agent-context@1
+  - type: com.docker.sandbox/agent-context@2
     optional: true
-    config: &agent-context
+    config:
+      delivery: inline
       content: |
         This sandbox is set up for ert (equinor/ert) development:
 
-        - The system libraries PyQt6 needs are installed, and `QT_QPA_PLATFORM`
-          is set to `offscreen`, so Qt and GUI tests run without a display. Do
-          not install more system packages for Qt unless a test fails on a
-          missing `lib*.so`.
+        - The system libraries PyQt6 needs are present, and `QT_QPA_PLATFORM`
+          is `offscreen`, so Qt and GUI tests run without a display.
         - HTTP(S) goes through a proxy. This sandbox's own hostname and IP are
           added to `NO_PROXY` (via `/etc/sandbox-persistent.sh`) so ert's client
           can reach its local storage server. If ert reports "None of the URLs
@@ -114,11 +66,5 @@ capabilities:
         - Install the project with all dependency groups so `pytest` and
           `pytest-qt` are available: `uv sync --all-groups`. Run tests with
           `uv run pytest tests/ert/...`.
-        - ert's pre-push hook runs the rapid test suite
-          (`uv run --all-groups just rapid-tests`), so pushes take a while.
-
-  - type: com.docker.sandbox/agent-context@2
-    optional: true
-    config:
-      <<: *agent-context
-      delivery: inline
+        - The `actionlint` pre-commit hook is skipped (`SKIP=actionlint`); CI
+          runs it.

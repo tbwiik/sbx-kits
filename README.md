@@ -6,17 +6,17 @@ projects hosted on GitHub, such as [equinor/ert](https://github.com/equinor/ert)
 
 | Kit | What it does |
 | --- | --- |
-| [`github-https`](github-https/github-https.yaml) | Rewrites SSH GitHub remotes (`git@github.com:…`, `ssh://git@github.com/…`) to HTTPS inside the sandbox, sets `gh` to HTTPS, allows the GitHub hosts, passes through your git identity, and tells the agent how GitHub access is scoped. Your host keeps using SSH. |
-| [`uv`](uv/uv.yaml) | Installs `uv`/`uvx`, allows PyPI and the hosts uv downloads Python from, and keeps the project virtualenv out of the workspace (`UV_PROJECT_ENVIRONMENT=/home/agent/.venv`), so your host `.venv` is untouched. |
-| [`pre-commit`](pre-commit/pre-commit.yaml) | Runs the repository's pre-commit hooks on `git commit` and `git push` in every repository in the sandbox, without writing to the workspace's `.git/hooks` (they belong to your host checkout). Puts `pre-commit` and `ruff` on PATH; `ruff` runs at the version pinned for the repository's `ruff-pre-commit` hook. Hook environments are installed in the background when the sandbox starts. Needs the `uv` kit. |
-| [`ert`](ert/ert.yaml) | Installs the system libraries PyQt6 needs (GLib, GL/EGL, xkbcommon, D-Bus, fontconfig) with apt when the sandbox is created, sets `QT_QPA_PLATFORM=offscreen`, adds the sandbox's own hostname and IP to `NO_PROXY` so ert can reach its local storage server, allows the Go download hosts ert's `actionlint` pre-commit hook needs, and tells the agent how to run ert's tests. Without it, ert's tests fail at startup because Qt cannot load. |
+| [`github-https`](github-https/github-https.yaml) | Rewrites SSH GitHub remotes (`git@github.com:…`, `ssh://git@github.com/…`) to HTTPS inside the sandbox, allows `github.com` and `api.github.com`, passes through your git identity, and tells the agent how GitHub access is scoped. Your host keeps using SSH. It also names the file Copilot CLI reads instructions from, so the other kits' guidance reaches the agent only when this kit is included. |
+| [`uv`](uv/uv.yaml) | Installs `uv`/`uvx`, allows PyPI and the host uv downloads Python from, and keeps the project virtualenv out of the workspace (`UV_PROJECT_ENVIRONMENT=/home/agent/.venv`), so your host `.venv` is untouched. |
+| [`pre-commit`](pre-commit/pre-commit.yaml) | Runs the repository's pre-commit hooks on `git commit` in every repository in the sandbox, without writing to the workspace's `.git/hooks` (they belong to your host checkout), and puts `pre-commit` on PATH. Needs the `uv` kit. |
+| [`ert`](ert/ert.yaml) | Ships the system libraries PyQt6 needs and a font, sets `QT_QPA_PLATFORM=offscreen`, adds the sandbox's own hostname and IP to `NO_PROXY` so ert can reach its local storage server, skips ert's `actionlint` pre-commit hook, and tells the agent how to run ert's tests. Without it, ert's tests fail at startup because Qt cannot load. |
 
 SSH is blocked in sandboxes, which is why the `github-https` kit exists. If your
 remotes already use HTTPS, the rewrite does nothing.
 
 ## Requirements
 
-- `sbx` 0.45 or newer (tested with 0.55), logged in with `sbx login`.
+- `sbx` 0.51 or newer (tested with 0.55), logged in with `sbx login`.
 - A GitHub account. Forking the repositories you work on is recommended.
 
 ## Setup
@@ -96,8 +96,7 @@ sbx run copilot \
   --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.1&dir=ert"
 ```
 
-The `ert` kit is only needed for ert (or other PyQt6 projects). Its apt install
-adds about 30 seconds to sandbox creation.
+The `ert` kit is only needed for ert (or other PyQt6 projects).
 
 - Add `--name <name>` to choose the sandbox name.
 - Add `--clone` to give the agent a private clone instead of a read-write mount
@@ -122,29 +121,48 @@ uv sync --all-groups && uv run pytest -x ...
 echo "$QT_QPA_PLATFORM"                       # offscreen (ert kit)
 uv run pytest tests/ert/ui_tests/gui/test_export_dialog.py  # Qt works
 git config core.hooksPath                     # /usr/local/share/sbx-pre-commit/hooks
-ruff --version                                # version pinned in .pre-commit-config.yaml
 pre-commit run --files <files>
 ```
 
+## Network access
+
+Together the kits allow five hosts, on port 443 only:
+
+| Host | Kit | Used for |
+| --- | --- | --- |
+| `github.com` | `github-https`, `pre-commit` | git, hook repositories |
+| `api.github.com` | `github-https` | `gh` |
+| `pypi.org`, `files.pythonhosted.org` | `uv` | packages |
+| `releases.astral.sh` | `uv` | managed Python builds |
+
+The `ert` kit allows nothing. The agent workload adds its own hosts; check a
+sandbox's effective rules with `sbx policy ls <name>`, and what it actually
+contacted or was refused with `sbx policy log <name>`.
+
+## Design choices
+
+- **Hooks run on commit only.** The `pre-commit` kit installs a commit hook
+  and nothing for other stages, so `git push` runs no hooks. Pre-push hooks
+  tend to be slow test suites (ert's runs its rapid tests), and a push from
+  the sandbox should not wait for, or be blocked by, them. Ask the agent to
+  run tests when you want them, and let CI gate the rest.
+- **ert's `actionlint` hook is skipped** (`SKIP=actionlint`, set by the `ert`
+  kit). pre-commit would download a Go toolchain and build it, which needs
+  access to the Go download hosts and several minutes. It only checks `.github/workflows`,
+  and CI still runs it.
+- **Qt libraries are part of the `ert` kit's image layer** rather than
+  installed with apt when the sandbox is created. Only the libraries Qt
+  links against are included, without the graphics drivers apt would pull
+  in, and creation needs no package mirror. The files are not registered
+  with dpkg, and they must come from the same Debian release as the sandbox
+  base.
+
 ## Options
 
-The `uv` kit takes arguments:
+The `uv` kit takes an argument:
 
 ```sh
 --kit-arg uv.version=0.13.12                       # uv release (default 0.13.12)
---kit-arg uv.projectEnvironment=/home/agent/.venv  # virtualenv location
-```
-
-The `pre-commit` kit takes:
-
-```sh
---kit-arg pre-commit.version=4.7.0                 # used when the project venv has no pre-commit
-```
-
-The `ert` kit takes:
-
-```sh
---kit-arg ert.qtPlatform=offscreen                 # QT_QPA_PLATFORM (default offscreen)
 ```
 
 ## Known limitations
@@ -159,19 +177,16 @@ The `ert` kit takes:
   warning with a fork-scoped token. MCP servers, including the GitHub MCP
   server, still work.
 - **Qt/GUI tests** need the `ert` kit: the sandbox base image (Debian) ships
-  none of the libraries Qt loads. The package list is maintained in the kit
-  rather than taken from ert's CI, because GitHub's Ubuntu runners already
-  ship most of these libraries and ert's CI installs only `libegl1`.
+  none of the libraries Qt loads.
 - **Repository hooks in `.git/hooks`** do not run inside the sandbox: the
   `pre-commit` kit sets `core.hooksPath` in the sandbox's git config, so git
-  uses the kit's `pre-commit` and `pre-push` hooks instead. Hooks installed
-  by `pre-commit install` on the host are replaced by equivalents; others,
-  such as Git LFS hooks, are skipped. A repository that sets `core.hooksPath`
-  itself keeps its own hooks, and the kit's hooks do not run there.
-- **First commit after creating a sandbox** may wait for hook environments
-  that are still being installed in the background (a few minutes for ert,
-  including a Go toolchain for `actionlint`). Progress is logged to
-  `/tmp/sbx-pre-commit-install-hooks.log`.
+  uses the kit's commit hook instead. A commit hook installed by
+  `pre-commit install` on the host is replaced by an equivalent; others,
+  such as pre-push or Git LFS hooks, are skipped. A repository that sets
+  `core.hooksPath` itself keeps its own hooks, and the kit's hook does not
+  run there.
+- **First commit after creating a sandbox** installs the hook environments
+  first (under 20 seconds for ert).
 - **ert storage server behind the proxy:** sbx sends HTTP(S) through a proxy
   and only exempts `localhost`. ert's client reaches its local storage server
   by the sandbox's hostname and IP, so without the `ert` kit those requests hit

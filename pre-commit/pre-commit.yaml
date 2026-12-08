@@ -1,91 +1,63 @@
 # syntax=docker/sandbox-kit:3
 #
-# Runs a repository's pre-commit hooks on `git commit` and `git push` inside
-# the sandbox, and puts `pre-commit` and `ruff` on PATH.
+# Runs a repository's pre-commit hooks on `git commit` inside the sandbox,
+# and puts `pre-commit` on PATH.
 #
-# The hooks are enabled through git's core.hooksPath in the sandbox's own
-# git config rather than by `pre-commit install`, which would write into the
+# The hook is enabled through git's core.hooksPath in the sandbox's own git
+# config rather than by `pre-commit install`, which would write into the
 # workspace's .git/hooks: that directory belongs to the host checkout, and
 # hooks installed there would point at sandbox paths. As a consequence, the
 # repository's own .git/hooks are not run inside the sandbox; a repository
 # that sets core.hooksPath itself keeps its own hooks.
 #
-# Both tools run through uvx, so this kit needs the uv kit.
+# Only the commit hook is installed, by design. Hooks of other stages are
+# not run: pre-push hooks tend to be slow test suites (ert's runs its rapid
+# tests), and a push from the sandbox should not wait for, or be blocked by,
+# them. Tests are run on request and by CI instead.
+#
+# pre-commit runs through uvx, so this kit needs the uv kit.
 schemaVersion: "3"
 kind: mixin
 displayName: pre-commit
 description: >-
-  Runs the repository's pre-commit hooks on commit and push without touching
-  the workspace's .git/hooks, and provides pre-commit and ruff commands, with
-  ruff pinned to the repository's ruff-pre-commit version.
+  Runs the repository's pre-commit hooks on commit without touching the
+  workspace's .git/hooks, and provides the pre-commit command.
 sourceUrl: https://github.com/pre-commit/pre-commit
 licenses: [MIT]
-version: "1.0.0"
-
-args:
-  version:
-    default: "4.7.0"
-    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
-    description: >-
-      pre-commit release to use when the project virtualenv has none
-    env: SBX_PRE_COMMIT_VERSION
 
 requires: ["uv"]
-provides: ["pre-commit-hooks@1.0.0"]
 
 capabilities:
   - type: com.docker.sandbox/network-policy@1
     config:
       runtime:
         allow:
-          # pre-commit, ruff and Python hook dependencies.
-          - pypi.org:443
-          - files.pythonhosted.org:443
-          # Hook repositories.
+          # Hook repositories. Hook dependencies come from PyPI, which the
+          # uv kit allows.
           - github.com:443
-          - codeload.github.com:443
 
   - type: com.docker.sandbox/lifecycle@1
     config:
       startup:
-        - description: Run pre-commit hooks on commit and push in every repository
-          env: [XDG_CONFIG_HOME]
+        - description: Run pre-commit hooks on commit in every repository
           command: |
             set -eu
-            config="${XDG_CONFIG_HOME:-$HOME/.config}/git/config"
-            mkdir -p "$(dirname "$config")"
-            git config --file "$config" core.hooksPath /usr/local/share/sbx-pre-commit/hooks
-        # Installing hook environments takes a while on first use; doing it
-        # in the background keeps the agent's first commit fast. A no-op once
-        # the environments exist.
-        - description: Install the workspace's pre-commit hook environments
-          background: true
-          env: [WORKSPACE_DIR, UV_PROJECT_ENVIRONMENT, SBX_PRE_COMMIT_VERSION]
-          command: |
-            cd "${WORKSPACE_DIR:-}" 2>/dev/null || exit 0
-            [ -f .pre-commit-config.yaml ] || exit 0
-            pre-commit install-hooks > /tmp/sbx-pre-commit-install-hooks.log 2>&1 || true
-
-  - type: com.docker.sandbox/agent-context@1
-    optional: true
-    config: &agent-context
-      content: |
-        pre-commit hooks are active in every repository with a
-        `.pre-commit-config.yaml`: they run on `git commit` (pre-commit stage)
-        and `git push` (pre-push stage).
-
-        - The hooks are installed sandbox-wide via git's `core.hooksPath`. Do not
-          run `pre-commit install`, change `core.hooksPath`, or bypass hooks with
-          `--no-verify`. When a hook fails or modifies files, fix the problem,
-          `git add` the changes and commit again.
-        - `pre-commit` and `ruff` are on PATH. `ruff` runs at the version the
-          repository pins for its `ruff-pre-commit` hook, so it matches the hook.
-          Run checks before committing with
-          `pre-commit run --files <changed files>`, or `ruff check --fix` and
-          `ruff format` directly.
+            mkdir -p "$HOME/.config/git"
+            git config --file "$HOME/.config/git/config" \
+              core.hooksPath /usr/local/share/sbx-pre-commit/hooks
 
   - type: com.docker.sandbox/agent-context@2
     optional: true
     config:
-      <<: *agent-context
       delivery: inline
+      content: |
+        pre-commit hooks run on `git commit` in every repository with a
+        `.pre-commit-config.yaml`. Nothing runs on `git push`.
+
+        - The hook is installed sandbox-wide via git's `core.hooksPath`. Do not
+          run `pre-commit install`, change `core.hooksPath`, or bypass hooks
+          with `--no-verify`. When a hook fails or modifies files, fix the
+          problem, `git add` the changes and commit again.
+        - The first commit installs the hook environments and takes longer.
+        - Check files before committing with
+          `pre-commit run --files <changed files>`.
