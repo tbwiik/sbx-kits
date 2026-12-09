@@ -9,7 +9,7 @@ projects hosted on GitHub, such as [equinor/ert](https://github.com/equinor/ert)
 | [`github-https`](github-https/github-https.yaml) | Rewrites SSH GitHub remotes (`git@github.com:…`, `ssh://git@github.com/…`) to HTTPS inside the sandbox, allows `github.com` and `api.github.com`, passes through your git identity, and tells the agent how GitHub access is scoped. Your host keeps using SSH. It also names the file Copilot CLI reads instructions from, so the other kits' guidance reaches the agent only when this kit is included. |
 | [`uv`](uv/uv.yaml) | Installs `uv`/`uvx`, allows PyPI and the host uv downloads Python from, and keeps the project virtualenv out of the workspace (`UV_PROJECT_ENVIRONMENT=/home/agent/.venv`), so your host `.venv` is untouched. |
 | [`pre-commit`](pre-commit/pre-commit.yaml) | Runs the repository's pre-commit hooks on `git commit` in every repository in the sandbox, without writing to the workspace's `.git/hooks` (they belong to your host checkout), and puts `pre-commit` on PATH. Needs the `uv` kit. |
-| [`ert`](ert/ert.yaml) | Ships the system libraries PyQt6 needs and a font, sets `QT_QPA_PLATFORM=offscreen`, adds the sandbox's own hostname and IP to `NO_PROXY` so ert can reach its local storage server, skips ert's `actionlint` pre-commit hook, and tells the agent how to run ert's tests. Without it, ert's tests fail at startup because Qt cannot load. |
+| [`ert`](ert/README.md) | Makes ert's tests, including Qt/GUI tests, run in the sandbox: ships the system libraries PyQt6 needs, runs Qt offscreen, and lets ert reach its local storage server past the proxy. See [its README](ert/README.md). |
 
 SSH is blocked in sandboxes, which is why the `github-https` kit exists. If your
 remotes already use HTTPS, the rewrite does nothing.
@@ -165,11 +165,11 @@ git remote -v                                 # https:// URLs
 git push --dry-run origin HEAD:sbx-test       # succeeds for your fork
 uv --version
 uv sync --all-groups && uv run pytest -x ...
-echo "$QT_QPA_PLATFORM"                       # offscreen (ert kit)
-uv run pytest tests/ert/ui_tests/gui/test_export_dialog.py  # Qt works
 git config core.hooksPath                     # /usr/local/share/sbx-pre-commit/hooks
 pre-commit run --files <files>
 ```
+
+For the `ert` kit's checks, see [its README](ert/README.md#verify).
 
 ## Network access
 
@@ -193,16 +193,8 @@ contacted or was refused with `sbx policy log <name>`.
   tend to be slow test suites (ert's runs its rapid tests), and a push from
   the sandbox should not wait for, or be blocked by, them. Ask the agent to
   run tests when you want them, and let CI gate the rest.
-- **ert's `actionlint` hook is skipped** (`SKIP=actionlint`, set by the `ert`
-  kit). pre-commit would download a Go toolchain and build it, which needs
-  access to the Go download hosts and several minutes. It only checks `.github/workflows`,
-  and CI still runs it.
-- **Qt libraries are part of the `ert` kit's image layer** rather than
-  installed with apt when the sandbox is created. Only the libraries Qt
-  links against are included, without the graphics drivers apt would pull
-  in, and creation needs no package mirror. The files are not registered
-  with dpkg, and they must come from the same Debian release as the sandbox
-  base.
+
+The `ert` kit's design choices are in [its README](ert/README.md#design-choices).
 
 ## Options
 
@@ -216,15 +208,13 @@ The `uv` kit takes an argument:
 
 - **Linux arm64 wheels:** on Apple Silicon the sandbox is linux/aarch64. A
   locked dependency without a wheel for that platform makes
-  `uv sync --locked` fail. For example, ert needs `graphite-maps>=0.0.13`.
+  `uv sync --locked` fail.
 - **Conflicting guidance:** sbx adds its own agent guidance, which encourages
   pushing and opening PRs across forks. This kit's instructions tell the agent to
   keep upstream read-only, and the token enforces that either way.
 - **Copilot "Connected Connectors could not be loaded":** a harmless startup
   warning with a fork-scoped token. MCP servers, including the GitHub MCP
   server, still work.
-- **Qt/GUI tests** need the `ert` kit: the sandbox base image (Debian) ships
-  none of the libraries Qt loads.
 - **Repository hooks in `.git/hooks`** do not run inside the sandbox: the
   `pre-commit` kit sets `core.hooksPath` in the sandbox's git config, so git
   uses the kit's commit hook instead. A commit hook installed by
@@ -234,10 +224,5 @@ The `uv` kit takes an argument:
   run there.
 - **First commit after creating a sandbox** installs the hook environments
   first (under 20 seconds for ert).
-- **ert storage server behind the proxy:** sbx sends HTTP(S) through a proxy
-  and only exempts `localhost`. ert's client reaches its local storage server
-  by the sandbox's hostname and IP, so without the `ert` kit those requests hit
-  the proxy and fail ("None of the URLs provided for the ert storage server
-  worked"). The kit adds just those addresses to `NO_PROXY` for bash commands.
-  This opens no outside access: sbx blocks direct connections that the network
-  policy does not allow.
+
+The `ert` kit's limitations are in [its README](ert/README.md#known-limitations).
