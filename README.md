@@ -33,12 +33,12 @@ sbx settings set kit.allowedSources '["docker.io/","dhi.io/","github.com/tbwiik/
 
 cd path/to/ert
 sbx run copilot \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=github-https" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=copilot-instructions" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=uv" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=pre-commit" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=qt" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=ert"
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.5&dir=github-https" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.5&dir=copilot-instructions" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.5&dir=uv" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.5&dir=pre-commit" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.5&dir=qt" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.5&dir=ert"
 ```
 
 The sections below explain each step.
