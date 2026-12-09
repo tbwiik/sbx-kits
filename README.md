@@ -226,3 +226,8 @@ The `uv` kit takes an argument:
   first (under 20 seconds for ert).
 
 The `ert` kit's limitations are in [its README](ert/README.md#known-limitations).
+
+## Contributing
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/),
+e.g. `docs: ...`, `feat(uv): ...`, `fix(ert): ...`.
