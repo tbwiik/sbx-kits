@@ -4,8 +4,10 @@
 # Authentication comes from the host's stored `github` secret
 # (`sbx secret set github`), which the sbx proxy injects into requests to
 # GitHub; no token enters the sandbox. Store a fine-grained PAT limited to
-# your own fork there: public upstream repositories stay readable, and the
-# agent instructions below tell the agent to leave upstream writes to you.
+# the repositories the agent should write to (e.g. your fork, or selected
+# organization repositories) there. Other public repositories stay readable,
+# and the agent instructions below tell the agent to leave writes outside the
+# token's scope to you.
 schemaVersion: "3"
 kind: mixin
 displayName: GitHub over HTTPS
@@ -52,11 +54,13 @@ capabilities:
         - SSH is blocked. `git@github.com:` and `ssh://git@github.com/` remotes
           are rewritten to `https://github.com/` automatically, so leave
           existing remotes as they are.
-        - The GitHub token is limited to the user's own fork (usually the
-          `origin` remote). Upstream repositories (usually `upstream`) are
-          read-only: fetch, read issues, PRs and CI logs freely, but never try
-          to push, comment, label or open PRs there. Push branches to the fork
-          and tell the user the branch name so they can open the upstream PR
-          themselves.
+        - The GitHub token only grants write access to the repositories the
+          user selected for it: their own fork (usually the `origin` remote)
+          or specific organization repositories. Other repositories, such as
+          an upstream the fork was made from (usually `upstream`), are
+          read-only: fetch, read issues, PRs and CI logs freely, but do not
+          try to push, comment, label or open PRs there. When working on a
+          fork, push branches to it and tell the user the branch name so they
+          can open the upstream PR themselves.
         - A 403 or "permission denied" from GitHub means the action is outside
           the token's scope. Report it to the user; do not look for workarounds.

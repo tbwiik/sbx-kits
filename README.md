@@ -16,14 +16,17 @@ remotes already use HTTPS, the rewrite does nothing.
 
 ## TL;DR
 
-1. Create a fine-grained GitHub token for your fork with Contents and Pull
-   requests read/write, plus the Copilot Requests account permission
-   ([details](#1-create-a-fine-grained-personal-access-token)).
-2. Store it, allow this repository as a kit source, and start the sandbox
+1. Create two fine-grained GitHub tokens
+   ([details](#1-create-fine-grained-personal-access-tokens)): one owned by
+   your account with only the Copilot Requests permission, and one for the
+   repositories the agent works on, with Contents and Pull requests
+   read/write.
+2. Store them, allow this repository as a kit source, and start the sandbox
    from your ert checkout:
 
 ```sh
-sbx secret set github            # paste the token
+sbx secret set copilot           # paste the Copilot token
+sbx secret set github            # paste the repository token
 sbx settings set kit.allowedSources '["docker.io/","dhi.io/","github.com/tbwiik/sbx-kits"]'
 
 cd path/to/ert
@@ -44,54 +47,72 @@ allow. The sections below explain each step.
 
 ## Setup
 
-### 1. Create a fine-grained personal access token
+### 1. Create fine-grained personal access tokens
 
-The sandbox proxy injects this token into every request to GitHub; the agent
-never sees it. Scoping it keeps the agent limited to your own fork.
+sbx keeps two GitHub credentials apart, and its proxy picks one by the host
+a request goes to:
+
+| sbx secret | Sent to | Used for |
+| --- | --- | --- |
+| `copilot` | `*.githubcopilot.com` | Copilot model requests |
+| `github` | `github.com`, `api.github.com` | git, `gh`, the GitHub MCP server |
+
+The agent never sees either token. Using two tokens is necessary when the
+repositories belong to an organization (e.g. `equinor`): the Copilot Requests
+permission is an account permission, which GitHub only offers on tokens
+owned by your user account, while a token for organization repositories must
+be owned by the organization.
 
 On GitHub: **Settings → Developer settings → Personal access tokens →
 Fine-grained tokens → Generate new token**.
 
+**Copilot token**
+
 - **Resource owner:** your user account.
-- **Repository access:** *Only select repositories*, e.g. `<you>/ert`.
+- **Repository access:** *Public repositories* (read-only).
+- **Account permissions:** Copilot Requests: Read-only. It grants Copilot
+  usage only, not repository access.
+
+**Repository token**
+
+- **Resource owner:** the owner of the repositories: your user account for
+  a fork (e.g. `<you>/ert`), or the organization (e.g. `equinor`) to work
+  on its repositories directly. Organizations may require an admin to
+  approve the token; it stays pending until then.
+- **Repository access:** *Only select repositories*.
 - **Repository permissions:**
   - Contents: Read and write
   - Pull requests: Read and write
   - Actions: Read-only (lets the agent read CI logs)
   - Workflows: Read and write, only if the agent should edit `.github/workflows`
   - Issues: Read and write, optional
-- **Account permissions:**
-  - Copilot Requests: Read-only. **Required for Copilot CLI**: Copilot checks
-    the token sent to `api.github.com`, and without this permission it fails
-    with `401 … does not have "Copilot Requests" permission`. It grants Copilot
-    usage only, not repository access.
 
-With this token the agent can push to your fork and open PRs there. It can read
-public upstream repositories (e.g. `equinor/ert`) but cannot push, comment or
-open PRs on them; you open upstream PRs yourself.
+The agent can push and open PRs only in the selected repositories. Other
+public repositories (e.g. upstream `equinor/ert` when you scope the token to
+your fork) are read-only to it; you open PRs there yourself.
 
-### 2. Store the token in sbx
+### 2. Store the tokens in sbx
 
 ```sh
-sbx secret ls                    # check for existing github secrets
+sbx secret ls                    # check for existing secrets
 sbx secret rm github -f          # remove an old global one, if present
-sbx secret set github            # paste the token when prompted
+sbx secret set copilot           # paste the Copilot token when prompted
+sbx secret set github            # paste the repository token when prompted
 ```
 
-Sandbox-scoped secrets override the global one. Remove any you find in
-`sbx secret ls` with `sbx secret rm github --sandbox <name> -f`.
+These secrets are global, so every sandbox gets them. To give one sandbox
+other tokens, e.g. one per organization, add `--sandbox <name>`; a
+sandbox-scoped secret overrides the global one and takes effect in a running
+sandbox without a restart. Remove leftovers with
+`sbx secret rm <service> --sandbox <name> -f`.
 
-**Copilot Business/Enterprise only:** if Copilot returns 401 errors from
-`api.business.githubcopilot.com`, add a secret for that host that reuses your
-host `gh` login:
+Paste tokens at the prompt rather than passing `--token`, which records them
+in your shell history.
 
-```sh
-sbx secret set-custom \
-  --host api.business.githubcopilot.com \
-  --env COPILOT_GITHUB_TOKEN \
-  --placeholder gho_sbxplaceholder000000000000000000000 \
-  --command 'gh auth token'
-```
+Custom secrets for `*.githubcopilot.com` from an earlier setup (e.g. one
+reusing `gh auth token` for `api.business.githubcopilot.com`) are no longer
+needed once the `copilot` secret is set; remove them with
+`sbx secret rm`.
 
 ### 3. Allow this repository as a kit source
 
@@ -137,6 +158,7 @@ Inside the sandbox:
 
 ```sh
 gh api user --jq .login                       # your login
+gh repo view <owner>/<repo>                   # repository token works
 git remote -v                                 # https:// URLs
 git push --dry-run origin HEAD:sbx-test       # succeeds for your fork
 uv --version
