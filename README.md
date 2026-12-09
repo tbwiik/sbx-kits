@@ -89,7 +89,9 @@ Fine-grained tokens → Generate new token**.
 
 The agent can push and open PRs only in the selected repositories. Other
 public repositories (e.g. upstream `equinor/ert` when you scope the token to
-your fork) are read-only to it; you open PRs there yourself.
+your fork) are read-only to it; you open PRs there yourself. Private
+repositories you did not select, including a private upstream, are not
+accessible at all; add them to the token if the agent needs to read them.
 
 ### 2. Store the tokens in sbx
 
