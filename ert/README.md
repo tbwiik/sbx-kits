@@ -14,6 +14,10 @@ It:
 
 It allows no network hosts.
 
+For ert, work on a fork (`<you>/ert`): scope the repository token to the
+fork, let the agent push branches there, and open the PRs to `equinor/ert`
+yourself.
+
 ## Verify
 
 Inside the sandbox:
