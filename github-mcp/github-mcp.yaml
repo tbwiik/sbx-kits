@@ -1,0 +1,62 @@
+# syntax=docker/sandbox-kit:3
+#
+# Replaces GitHub Copilot CLI's built-in GitHub MCP server with GitHub's MCP
+# server running inside the sandbox. The built-in server is hosted on a
+# githubcopilot.com host, so the sbx proxy authenticates it with the
+# `copilot` secret, which only reaches public repositories. The local server
+# calls api.github.com like gh does, so the proxy authenticates it with the
+# `github` secret and it reaches the same repositories as gh and git.
+schemaVersion: "3"
+kind: mixin
+displayName: GitHub MCP server
+description: >-
+  Runs GitHub's MCP server inside the sandbox for Copilot CLI, with the same
+  repository access as gh.
+sourceUrl: https://github.com/github/github-mcp-server
+licenses: [MIT]
+
+args:
+  version:
+    default: "2.3.0"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: github-mcp-server release to install
+    buildArg: GITHUB_MCP_SERVER_VERSION
+
+provides: ["github-mcp-server@${{ kit.args.version }}"]
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - api.github.com:443
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        # sbx keeps other entries in this file when it adds its own, and a
+        # server under the built-in server's name replaces it.
+        - description: Register the local GitHub MCP server with Copilot CLI
+          command: |
+            set -eu
+            dir="$HOME/.copilot"
+            config="$dir/mcp-config.json"
+            mkdir -p "$dir"
+            [ -s "$config" ] || { echo '{}' > "$config"; chmod 600 "$config"; }
+            tmp=$(mktemp)
+            jq '.mcpServers["github-mcp-server"] = {
+                  type: "local",
+                  command: "/usr/local/bin/sbx-github-mcp-server",
+                  args: ["stdio"],
+                  tools: ["*"]
+                }' "$config" > "$tmp"
+            cat "$tmp" > "$config"
+            rm -f "$tmp"
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config:
+      delivery: inline
+      content: |
+        The `github-mcp-server` MCP server runs inside the sandbox and has the
+        same GitHub access as `gh` and `git`.

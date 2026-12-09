@@ -6,7 +6,8 @@ projects hosted on GitHub, such as [equinor/ert](https://github.com/equinor/ert)
 
 | Kit | What it does |
 | --- | --- |
-| [`github-https`](github-https/github-https.yaml) | Rewrites SSH GitHub remotes (`git@github.com:…`, `ssh://git@github.com/…`) to HTTPS inside the sandbox, allows `github.com` and `api.github.com`, passes through your git identity, and tells the agent how GitHub access is scoped. Your host keeps using SSH. |
+| [`github-https`](github-https/github-https.yaml) | Rewrites SSH GitHub remotes (`git@github.com:…`, `ssh://git@github.com/…`) to HTTPS inside the sandbox, allows `github.com` and `api.github.com`, passes through your git identity, and tells the agent to report GitHub errors as they are. Your host keeps using SSH. |
+| [`github-mcp`](github-mcp/github-mcp.yaml) | Replaces GitHub Copilot CLI's built-in GitHub MCP server with one running in the sandbox, so it has the same repository access as `gh`. |
 | [`copilot-instructions`](copilot-instructions/copilot-instructions.yaml) | Makes the other kits' agent guidance reach GitHub Copilot CLI, by naming the file it reads instructions from. Without it, Copilot CLI does not see that guidance. |
 | [`uv`](uv/uv.yaml) | Installs `uv`/`uvx`, allows PyPI and the host uv downloads Python from, and keeps the project virtualenv out of the workspace (`UV_PROJECT_ENVIRONMENT=/home/agent/.venv`), so your host `.venv` is untouched. |
 | [`pre-commit`](pre-commit/README.md) | Runs the repository's pre-commit hooks on `git commit` in every repository in the sandbox, without writing to the workspace's `.git/hooks`, and puts `pre-commit` on PATH. Needs the `uv` kit. |
@@ -34,6 +35,7 @@ sbx settings set kit.allowedSources '["docker.io/","dhi.io/","github.com/tbwiik/
 cd path/to/ert
 sbx run copilot \
   --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.5&dir=github-https" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.5&dir=github-mcp" \
   --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.5&dir=copilot-instructions" \
   --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.5&dir=uv" \
   --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.5&dir=pre-commit" \
@@ -46,7 +48,7 @@ The sections below explain each step.
 ## Requirements
 
 - `sbx` 0.51 or newer (tested with 0.55), logged in with `sbx login`.
-- A GitHub account. Forking the repositories you work on is recommended.
+- A GitHub account.
 
 ## Setup
 
@@ -57,14 +59,17 @@ a request goes to:
 
 | sbx secret | Sent to | Used for |
 | --- | --- | --- |
-| `copilot` | `*.githubcopilot.com` | Copilot model requests |
-| `github` | `github.com`, `api.github.com` | git, `gh`, the GitHub MCP server |
+| `copilot` | `*.githubcopilot.com` | Copilot model requests, Copilot CLI's built-in GitHub MCP server |
+| `github` | `github.com`, `api.github.com` | git, `gh`, the `github-mcp` kit's MCP server |
 
 The agent never sees either token. Using two tokens is necessary when the
 repositories belong to an organization (e.g. `equinor`): the Copilot Requests
 permission is an account permission, which GitHub only offers on tokens
 owned by your user account, while a token for organization repositories must
-be owned by the organization.
+be owned by the organization. Copilot CLI's built-in GitHub MCP server is
+hosted on a `githubcopilot.com` host and so gets the Copilot token, which
+reaches public repositories only; the `github-mcp` kit replaces it with a
+server that uses the repository token.
 
 On GitHub: **Settings → Developer settings → Personal access tokens →
 Fine-grained tokens → Generate new token**.
@@ -79,9 +84,9 @@ Fine-grained tokens → Generate new token**.
 **Repository token**
 
 - **Resource owner:** the owner of the repositories: your user account for
-  a fork (e.g. `<you>/ert`), or the organization (e.g. `equinor`) to work
-  on its repositories directly. Organizations may require an admin to
-  approve the token; it stays pending until then.
+  your own repositories and forks, or the organization (e.g. `equinor`) to
+  work on its repositories. Organizations may require an admin to approve
+  the token; it stays pending until then.
 - **Repository access:** *Only select repositories*.
 - **Repository permissions:**
   - Contents: Read and write
@@ -91,10 +96,9 @@ Fine-grained tokens → Generate new token**.
   - Issues: Read and write, optional
 
 The agent can push and open PRs only in the selected repositories. Other
-public repositories (e.g. upstream `equinor/ert` when you scope the token to
-your fork) are read-only to it; you open PRs there yourself. Private
-repositories you did not select, including a private upstream, are not
-accessible at all; add them to the token if the agent needs to read them.
+public repositories are read-only to it. Private repositories you did not
+select are not accessible at all; add them to the token if the agent needs
+to read them.
 
 ### 2. Store the tokens in sbx
 
@@ -123,8 +127,8 @@ Alternatively, clone the repository and pass local paths instead, e.g.
 Run the `sbx run` command from the [TL;DR](#tldr) in your project checkout.
 
 - Leave out kits you do not need: `ert` is only for ert, `qt` only for
-  PyQt6 projects, and `copilot-instructions` only for Copilot CLI. Other
-  agents (e.g. `claude`) work with the remaining kits.
+  PyQt6 projects, and `copilot-instructions` and `github-mcp` only for
+  Copilot CLI. Other agents (e.g. `claude`) work with the remaining kits.
 - Add `--name <name>` to choose the sandbox name.
 - Add `--clone` to give the agent a private clone instead of a read-write mount
   of your checkout.
@@ -141,7 +145,8 @@ Inside the sandbox:
 gh api user --jq .login                       # your login
 gh repo view <owner>/<repo>                   # repository token works
 git remote -v                                 # https:// URLs
-git push --dry-run origin HEAD:sbx-test       # succeeds for your fork
+git push --dry-run origin HEAD:sbx-test       # succeeds for a repository the token can write to
+jq '.mcpServers | keys' ~/.copilot/mcp-config.json  # lists github-mcp-server
 uv --version
 uv sync --all-groups && uv run pytest -x ...
 git config core.hooksPath                     # /usr/local/share/sbx-pre-commit/hooks
@@ -157,7 +162,7 @@ Together the kits allow five hosts, on port 443 only:
 | Host | Kit | Used for |
 | --- | --- | --- |
 | `github.com` | `github-https`, `pre-commit` | git, hook repositories |
-| `api.github.com` | `github-https` | `gh` |
+| `api.github.com` | `github-https`, `github-mcp` | `gh`, the GitHub MCP server |
 | `pypi.org`, `files.pythonhosted.org` | `uv` | packages |
 | `releases.astral.sh` | `uv` | managed Python builds |
 
@@ -168,20 +173,17 @@ contacted or was refused with `sbx policy log <name>`.
 ## Options
 
 The `uv` kit installs a pinned uv release. Choose another with
-`--kit-arg uv.version=<release>`.
+`--kit-arg uv.version=<release>`. Likewise, choose the `github-mcp` kit's
+github-mcp-server release with `--kit-arg github-mcp.version=<release>`.
 
 ## Known limitations
 
 - **Linux arm64 wheels:** on Apple Silicon the sandbox is linux/aarch64. A
   locked dependency without a wheel for that platform makes
   `uv sync --locked` fail.
-- **Conflicting guidance:** sbx adds its own agent guidance, which encourages
-  pushing and opening PRs across forks. The `github-https` kit's instructions
-  tell the agent to keep upstream read-only, and the token enforces that
-  either way.
 - **Copilot "Connected Connectors could not be loaded":** a harmless startup
-  warning with a fork-scoped token. MCP servers, including the GitHub MCP
-  server, still work.
+  warning with a token scoped to selected repositories. MCP servers,
+  including the GitHub MCP server, still work.
 
 The `pre-commit` kit's limitations are in
 [its README](pre-commit/README.md#known-limitations).

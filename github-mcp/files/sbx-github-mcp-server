@@ -1,0 +1,11 @@
+#!/bin/sh
+# GH_TOKEN holds a placeholder that the sbx proxy replaces with the stored
+# `github` secret on requests to GitHub. MCP clients may start servers with a
+# reduced environment, so fall back to the sandbox's own environment.
+set -eu
+if [ -z "${GH_TOKEN:-}" ]; then
+  GH_TOKEN=$(tr '\0' '\n' < /proc/1/environ | sed -n 's/^GH_TOKEN=//p' | head -n 1)
+fi
+GITHUB_PERSONAL_ACCESS_TOKEN="${GH_TOKEN:?GH_TOKEN is not set}"
+export GITHUB_PERSONAL_ACCESS_TOKEN
+exec /usr/local/libexec/github-mcp-server "$@"
