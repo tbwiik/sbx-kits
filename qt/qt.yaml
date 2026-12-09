@@ -1,0 +1,25 @@
+# syntax=docker/sandbox-kit:3
+#
+# Makes PyQt6 applications and their tests run in a sandbox. Qt links against
+# system libraries the sandbox base image does not ship. The kit's layer
+# carries those libraries and a font, and points Qt at its offscreen
+# platform, since the sandbox has no display.
+schemaVersion: "3"
+kind: mixin
+displayName: Qt
+description: >-
+  System libraries PyQt6 needs and Qt's offscreen platform, so Qt code and
+  GUI tests run in the sandbox.
+
+# The version is the Debian release the libraries come from.
+provides: ["qt-system-libs@13"]
+
+capabilities:
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config:
+      delivery: inline
+      content: |
+        The system libraries PyQt6 needs are present, and `QT_QPA_PLATFORM` is
+        `offscreen`, so Qt and GUI tests run without a display. Do not install
+        Qt system packages or start a virtual display.

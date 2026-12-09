@@ -1,0 +1,20 @@
+# syntax=docker/sandbox-kit:3
+#
+# Makes kit guidance reach GitHub Copilot CLI. The copilot workload's own
+# instructions file sits beside the workspace, where Copilot CLI does not
+# look. This kit names Copilot CLI's personal instructions file as a profile;
+# the guidance of every composed kit is written into it. Not needed for
+# agents that read the workload's instructions file.
+schemaVersion: "3"
+kind: mixin
+displayName: Copilot CLI instructions
+description: >-
+  Delivers the agent guidance of the composed kits to GitHub Copilot CLI's
+  personal instructions file.
+
+capabilities:
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config:
+      filename: copilot-instructions.md
+      directory: /home/agent/.copilot

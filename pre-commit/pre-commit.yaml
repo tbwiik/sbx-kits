@@ -1,19 +1,9 @@
 # syntax=docker/sandbox-kit:3
 #
 # Runs a repository's pre-commit hooks on `git commit` inside the sandbox,
-# and puts `pre-commit` on PATH.
-#
-# The hook is enabled through git's core.hooksPath in the sandbox's own git
-# config rather than by `pre-commit install`, which would write into the
-# workspace's .git/hooks: that directory belongs to the host checkout, and
-# hooks installed there would point at sandbox paths. As a consequence, the
-# repository's own .git/hooks are not run inside the sandbox; a repository
-# that sets core.hooksPath itself keeps its own hooks.
-#
-# Only the commit hook is installed, by design. Hooks of other stages are
-# not run: pre-push hooks tend to be slow test suites (ert's runs its rapid
-# tests), and a push from the sandbox should not wait for, or be blocked by,
-# them. Tests are run on request and by CI instead.
+# and puts `pre-commit` on PATH. The hook is enabled through git's
+# core.hooksPath in the sandbox's own git config, and only for commits; the
+# README explains why.
 #
 # pre-commit runs through uvx, so this kit needs the uv kit.
 schemaVersion: "3"

@@ -1,35 +1,31 @@
 # syntax=docker/sandbox-kit:3
 #
-# Makes ert's test suite run in a sandbox. ert's GUI and its pytest setup
-# import PyQt6, whose Qt libraries link against system libraries the sandbox
-# base image does not ship. The kit's layer carries those libraries and a
-# font, and points Qt at its offscreen platform, since the sandbox has no
-# display. The sandbox's own hostname and IP are exempted from the HTTP proxy
-# so ert can reach its local storage server.
-#
-# ert's actionlint pre-commit hook is skipped: pre-commit would download a
-# Go toolchain and build it, which needs several more hosts and minutes. CI
-# still runs it.
+# ert-specific setup on top of the qt kit, which makes ert's GUI and its
+# pytest setup (both import PyQt6) work. This kit lets ert reach its local
+# storage server past the HTTP proxy, and its image layer skips ert's
+# actionlint pre-commit hook.
 schemaVersion: "3"
 kind: mixin
 displayName: ert
 description: >-
-  System libraries PyQt6 needs and Qt's offscreen platform, so ert's tests,
-  including GUI tests, run in the sandbox, and lets ert reach its local
-  storage server past the proxy.
+  Lets ert reach its local storage server past the proxy, skips its
+  actionlint pre-commit hook, and tells the agent how to install and test
+  ert.
 sourceUrl: https://github.com/equinor/ert
+
+requires: ["qt-system-libs"]
 
 capabilities:
   - type: com.docker.sandbox/lifecycle@1
     config:
       startup:
-        # sbx routes HTTP(S) through its proxy via HTTP(S)_PROXY. ert's
-        # client reaches its own local storage server by this sandbox's
-        # hostname and IP, which the default NO_PROXY does not list, so those
-        # requests go to the proxy and fail. Exempt only this sandbox's own
-        # addresses; the network policy still applies to all other traffic.
-        # The line goes into the file BASH_ENV sources before every bash
-        # command, and is rewritten on each start since the IP can change.
+        # sbx routes HTTP(S) through its proxy and only exempts localhost.
+        # ert's client reaches its own local storage server by this sandbox's
+        # hostname and IP, so those requests go to the proxy and fail. Exempt
+        # only this sandbox's own addresses; the network policy still applies
+        # to all other traffic. The line goes into the file BASH_ENV sources
+        # before every bash command, and is rewritten on each start since the
+        # IP can change.
         - description: Exempt this sandbox's own hostname and IP from the HTTP proxy
           command: |
             set -eu
@@ -56,8 +52,6 @@ capabilities:
       content: |
         This sandbox is set up for ert (equinor/ert) development:
 
-        - The system libraries PyQt6 needs are present, and `QT_QPA_PLATFORM`
-          is `offscreen`, so Qt and GUI tests run without a display.
         - HTTP(S) goes through a proxy. This sandbox's own hostname and IP are
           added to `NO_PROXY` (via `/etc/sandbox-persistent.sh`) so ert's client
           can reach its local storage server. If ert reports "None of the URLs

@@ -6,10 +6,12 @@ projects hosted on GitHub, such as [equinor/ert](https://github.com/equinor/ert)
 
 | Kit | What it does |
 | --- | --- |
-| [`github-https`](github-https/github-https.yaml) | Rewrites SSH GitHub remotes (`git@github.com:…`, `ssh://git@github.com/…`) to HTTPS inside the sandbox, allows `github.com` and `api.github.com`, passes through your git identity, and tells the agent how GitHub access is scoped. Your host keeps using SSH. It also names the file Copilot CLI reads instructions from, so the other kits' guidance reaches the agent only when this kit is included. |
+| [`github-https`](github-https/github-https.yaml) | Rewrites SSH GitHub remotes (`git@github.com:…`, `ssh://git@github.com/…`) to HTTPS inside the sandbox, allows `github.com` and `api.github.com`, passes through your git identity, and tells the agent how GitHub access is scoped. Your host keeps using SSH. |
+| [`copilot-instructions`](copilot-instructions/copilot-instructions.yaml) | Makes the other kits' agent guidance reach GitHub Copilot CLI, by naming the file it reads instructions from. Without it, Copilot CLI does not see that guidance. |
 | [`uv`](uv/uv.yaml) | Installs `uv`/`uvx`, allows PyPI and the host uv downloads Python from, and keeps the project virtualenv out of the workspace (`UV_PROJECT_ENVIRONMENT=/home/agent/.venv`), so your host `.venv` is untouched. |
-| [`pre-commit`](pre-commit/pre-commit.yaml) | Runs the repository's pre-commit hooks on `git commit` in every repository in the sandbox, without writing to the workspace's `.git/hooks` (they belong to your host checkout), and puts `pre-commit` on PATH. Needs the `uv` kit. |
-| [`ert`](ert/README.md) | Makes ert's tests, including Qt/GUI tests, run in the sandbox: ships the system libraries PyQt6 needs, runs Qt offscreen, and lets ert reach its local storage server past the proxy. See [its README](ert/README.md). |
+| [`pre-commit`](pre-commit/README.md) | Runs the repository's pre-commit hooks on `git commit` in every repository in the sandbox, without writing to the workspace's `.git/hooks`, and puts `pre-commit` on PATH. Needs the `uv` kit. |
+| [`qt`](qt/README.md) | Ships the system libraries PyQt6 needs and runs Qt offscreen, so Qt code and GUI tests run in the sandbox. |
+| [`ert`](ert/README.md) | ert-specific setup: lets ert reach its local storage server past the proxy, skips its `actionlint` pre-commit hook, and tells the agent how to install and test ert. Needs the `qt` kit. |
 
 SSH is blocked in sandboxes, which is why the `github-https` kit exists. If your
 remotes already use HTTPS, the rewrite does nothing.
@@ -32,13 +34,14 @@ sbx settings set kit.allowedSources '["docker.io/","dhi.io/","github.com/tbwiik/
 cd path/to/ert
 sbx run copilot \
   --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=github-https" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=copilot-instructions" \
   --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=uv" \
   --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=pre-commit" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=qt" \
   --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=ert"
 ```
 
-The settings command replaces the list, so add any sources you already
-allow. The sections below explain each step.
+The sections below explain each step.
 
 ## Requirements
 
@@ -95,60 +98,36 @@ accessible at all; add them to the token if the agent needs to read them.
 
 ### 2. Store the tokens in sbx
 
-```sh
-sbx secret ls                    # check for existing secrets
-sbx secret rm github -f          # remove an old global one, if present
-sbx secret set copilot           # paste the Copilot token when prompted
-sbx secret set github            # paste the repository token when prompted
-```
+Store them with the `sbx secret set` commands from the [TL;DR](#tldr). Paste
+the tokens at the prompt rather than passing `--token`, which records them
+in your shell history. `sbx secret ls` shows what is already stored.
 
 These secrets are global, so every sandbox gets them. To give one sandbox
 other tokens, e.g. one per organization, add `--sandbox <name>`; a
 sandbox-scoped secret overrides the global one and takes effect in a running
-sandbox without a restart. Remove leftovers with
+sandbox without a restart. Remove one with
 `sbx secret rm <service> --sandbox <name> -f`.
-
-Paste tokens at the prompt rather than passing `--token`, which records them
-in your shell history.
-
-Custom secrets for `*.githubcopilot.com` from an earlier setup (e.g. one
-reusing `gh auth token` for `api.business.githubcopilot.com`) are no longer
-needed once the `copilot` secret is set; remove them with
-`sbx secret rm`.
 
 ### 3. Allow this repository as a kit source
 
-By default sbx only loads remote kits from `docker.io/` and `dhi.io/`. Add this
-repository to the allowlist, keeping your existing entries
-(`sbx settings get kit.allowedSources`):
-
-```sh
-sbx settings set kit.allowedSources '["docker.io/","dhi.io/","github.com/tbwiik/sbx-kits"]'
-```
+By default sbx only loads remote kits from `docker.io/` and `dhi.io/`. The
+`sbx settings set kit.allowedSources` command from the [TL;DR](#tldr) adds
+this repository. It replaces the list, so include the entries you already
+have (`sbx settings get kit.allowedSources`).
 
 Alternatively, clone the repository and pass local paths instead, e.g.
 `--kit ../sbx-kits/uv`. Local paths must start with `./` or `../`.
 
 ### 4. Create the sandbox
 
-Run from your project checkout:
+Run the `sbx run` command from the [TL;DR](#tldr) in your project checkout.
 
-```sh
-cd path/to/ert
-sbx run copilot \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=github-https" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=uv" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=pre-commit" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.4&dir=ert"
-```
-
-The `ert` kit is only needed for ert (or other PyQt6 projects).
-
+- Leave out kits you do not need: `ert` is only for ert, `qt` only for
+  PyQt6 projects, and `copilot-instructions` only for Copilot CLI. Other
+  agents (e.g. `claude`) work with the remaining kits.
 - Add `--name <name>` to choose the sandbox name.
 - Add `--clone` to give the agent a private clone instead of a read-write mount
   of your checkout.
-- Other agents (e.g. `claude`) work too; the agent instructions are written to
-  Copilot CLI's instructions file, though.
 
 Kits are applied when a sandbox is created. To use them with an existing
 sandbox, recreate it (`sbx rm <name>`). `sbx kit add <name> <kit>` applies
@@ -169,7 +148,7 @@ git config core.hooksPath                     # /usr/local/share/sbx-pre-commit/
 pre-commit run --files <files>
 ```
 
-For the `ert` kit's checks, see [its README](ert/README.md#verify).
+For Qt, see the [`qt` kit's README](qt/README.md#verify).
 
 ## Network access
 
@@ -182,27 +161,14 @@ Together the kits allow five hosts, on port 443 only:
 | `pypi.org`, `files.pythonhosted.org` | `uv` | packages |
 | `releases.astral.sh` | `uv` | managed Python builds |
 
-The `ert` kit allows nothing. The agent workload adds its own hosts; check a
+The other kits allow nothing. The agent workload adds its own hosts; check a
 sandbox's effective rules with `sbx policy ls <name>`, and what it actually
 contacted or was refused with `sbx policy log <name>`.
 
-## Design choices
-
-- **Hooks run on commit only.** The `pre-commit` kit installs a commit hook
-  and nothing for other stages, so `git push` runs no hooks. Pre-push hooks
-  tend to be slow test suites (ert's runs its rapid tests), and a push from
-  the sandbox should not wait for, or be blocked by, them. Ask the agent to
-  run tests when you want them, and let CI gate the rest.
-
-The `ert` kit's design choices are in [its README](ert/README.md#design-choices).
-
 ## Options
 
-The `uv` kit takes an argument:
-
-```sh
---kit-arg uv.version=0.13.12                       # uv release (default 0.13.12)
-```
+The `uv` kit installs a pinned uv release. Choose another with
+`--kit-arg uv.version=<release>`.
 
 ## Known limitations
 
@@ -210,24 +176,23 @@ The `uv` kit takes an argument:
   locked dependency without a wheel for that platform makes
   `uv sync --locked` fail.
 - **Conflicting guidance:** sbx adds its own agent guidance, which encourages
-  pushing and opening PRs across forks. This kit's instructions tell the agent to
-  keep upstream read-only, and the token enforces that either way.
+  pushing and opening PRs across forks. The `github-https` kit's instructions
+  tell the agent to keep upstream read-only, and the token enforces that
+  either way.
 - **Copilot "Connected Connectors could not be loaded":** a harmless startup
   warning with a fork-scoped token. MCP servers, including the GitHub MCP
   server, still work.
-- **Repository hooks in `.git/hooks`** do not run inside the sandbox: the
-  `pre-commit` kit sets `core.hooksPath` in the sandbox's git config, so git
-  uses the kit's commit hook instead. A commit hook installed by
-  `pre-commit install` on the host is replaced by an equivalent; others,
-  such as pre-push or Git LFS hooks, are skipped. A repository that sets
-  `core.hooksPath` itself keeps its own hooks, and the kit's hook does not
-  run there.
-- **First commit after creating a sandbox** installs the hook environments
-  first (under 20 seconds for ert).
 
-The `ert` kit's limitations are in [its README](ert/README.md#known-limitations).
+The `pre-commit` kit's limitations are in
+[its README](pre-commit/README.md#known-limitations).
 
 ## Contributing
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/),
 e.g. `docs: ...`, `feat(uv): ...`, `fix(ert): ...`.
+
+Check a kit with `sbx kit validate ./<kit>`, and try it by passing its local
+path to `--kit`.
+
+To release, point the kit refs in the [TL;DR](#tldr) at the new version,
+commit, and tag that commit with the version.
