@@ -31,10 +31,10 @@ sbx settings set kit.allowedSources '["docker.io/","dhi.io/","github.com/tbwiik/
 
 cd path/to/ert
 sbx run copilot \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.2&dir=github-https" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.2&dir=uv" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.2&dir=pre-commit" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.2&dir=ert"
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.3&dir=github-https" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.3&dir=uv" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.3&dir=pre-commit" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.3&dir=ert"
 ```
 
 The settings command replaces the list, so add any sources you already
@@ -136,10 +136,10 @@ Run from your project checkout:
 ```sh
 cd path/to/ert
 sbx run copilot \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.2&dir=github-https" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.2&dir=uv" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.2&dir=pre-commit" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.2&dir=ert"
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.3&dir=github-https" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.3&dir=uv" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.3&dir=pre-commit" \
+  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v0.0.3&dir=ert"
 ```
 
 The `ert` kit is only needed for ert (or other PyQt6 projects).
