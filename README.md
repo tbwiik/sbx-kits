@@ -182,8 +182,12 @@ github-mcp-server release with `--kit-arg github-mcp.version=<release>`.
   locked dependency without a wheel for that platform makes
   `uv sync --locked` fail.
 - **Copilot "Connected Connectors could not be loaded":** a harmless startup
-  warning with a token scoped to selected repositories. MCP servers,
-  including the GitHub MCP server, still work.
+  warning. Copilot's connector service rejects the Copilot token, which has
+  only the Copilot Requests permission. MCP servers, including the GitHub MCP
+  server, still work.
+- **Copilot "MCP servers: 1 still pending (github-mcp-server)":** a harmless
+  startup warning, shown while Copilot CLI is still connecting to the
+  `github-mcp` kit's server. `/mcp` shows it as connected shortly after.
 
 The `pre-commit` kit's limitations are in
 [its README](pre-commit/README.md#known-limitations).
