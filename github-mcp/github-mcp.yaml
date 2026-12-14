@@ -25,6 +25,10 @@ args:
 
 provides: ["github-mcp-server@${{ kit.args.version }}"]
 
+# Copilot CLI is the only agent that reads the server registration, and it
+# sees this kit's guidance only through the copilot-instructions kit.
+requires: ["copilot-instructions"]
+
 capabilities:
   - type: com.docker.sandbox/network-policy@1
     config:

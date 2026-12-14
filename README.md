@@ -7,7 +7,7 @@ projects hosted on GitHub, such as [equinor/ert](https://github.com/equinor/ert)
 | Kit | What it does |
 | --- | --- |
 | [`github-https`](github-https/github-https.yaml) | Rewrites SSH GitHub remotes (`git@github.com:…`, `ssh://git@github.com/…`) to HTTPS inside the sandbox, allows `github.com` and `api.github.com`, passes through your git identity, and tells the agent to report GitHub errors as they are. Your host keeps using SSH. |
-| [`github-mcp`](github-mcp/github-mcp.yaml) | Replaces GitHub Copilot CLI's built-in GitHub MCP server with one running in the sandbox, so it has the same repository access as `gh`. |
+| [`github-mcp`](github-mcp/github-mcp.yaml) | Replaces GitHub Copilot CLI's built-in GitHub MCP server with one running in the sandbox, so it has the same repository access as `gh`. Needs the `copilot-instructions` kit. |
 | [`copilot-instructions`](copilot-instructions/copilot-instructions.yaml) | Makes the other kits' agent guidance reach GitHub Copilot CLI, by naming the file it reads instructions from. Without it, Copilot CLI does not see that guidance. |
 | [`uv`](uv/uv.yaml) | Installs `uv`/`uvx`, allows PyPI and the host uv downloads Python from, and keeps the project virtualenv out of the workspace (`UV_PROJECT_ENVIRONMENT=/home/agent/.venv`), so your host `.venv` is untouched. |
 | [`pre-commit`](pre-commit/README.md) | Runs the repository's pre-commit hooks on `git commit` in every repository in the sandbox, without writing to the workspace's `.git/hooks`, and puts `pre-commit` on PATH. Needs the `uv` kit. |
