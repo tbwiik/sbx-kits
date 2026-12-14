@@ -62,18 +62,16 @@ jobs:
           done
           exit $status
 
-      # Pre-releases (e.g. v1.2.0-rc.1) do not move the latest tag.
       - name: Publish every kit
         run: |
           set -eu
           for descriptor in */*.yaml; do
             kit=$(dirname "$descriptor")
             [ "$descriptor" = "$kit/$kit.yaml" ] || continue
-            set -- -t "$REGISTRY/$kit:$VERSION"
-            case $VERSION in *-*) ;; *) set -- "$@" -t "$REGISTRY/$kit:latest" ;; esac
             echo "::group::$kit"
             docker buildx build --progress=plain --platform linux/amd64,linux/arm64 \
-              -f "$descriptor" --annotation "$SOURCE" "$@" --push "$kit"
+              -f "$descriptor" --annotation "$SOURCE" -t "$REGISTRY/$kit:$VERSION" \
+              --push "$kit"
             echo "::endgroup::"
           done
 
@@ -82,10 +80,9 @@ jobs:
           set -eu
           for descriptor in sets/*.yaml; do
             name=$(basename "$descriptor" .yaml)
-            set -- -t "$REGISTRY/sets/$name:$VERSION"
-            case $VERSION in *-*) ;; *) set -- "$@" -t "$REGISTRY/sets/$name:latest" ;; esac
             echo "::group::$name"
             docker buildx build --progress=plain --platform linux/amd64,linux/arm64 \
-              -f "$descriptor" --annotation "$SOURCE" "$@" --push sets
+              -f "$descriptor" --annotation "$SOURCE" -t "$REGISTRY/sets/$name:$VERSION" \
+              --push sets
             echo "::endgroup::"
           done

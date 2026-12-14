@@ -254,8 +254,7 @@ To release:
 The [release workflow](.github/workflows/release.yaml) then publishes every
 kit to `ghcr.io/<owner>/sbx-kits/<kit>` and every set to
 `ghcr.io/<owner>/sbx-kits/sets/<set>`, for amd64 and arm64, tagged with the
-version and `latest`. A pre-release tag (e.g. `v1.2.0-rc.1`) does not move
-`latest`. The workflow stops before publishing anything if a set names
+version. The workflow stops before publishing anything if a set names
 another version or registry. When the repository moves to another owner,
 change the owner in the sets' refs and the documented image references.
 
