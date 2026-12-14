@@ -1,8 +1,7 @@
 #!/bin/sh
-# Runs on every sandbox start. Finds this sandbox's own hostname, FQDN and
-# IP, and makes every bash command add them to NO_PROXY via one line in the
-# persistent environment file. The line is replaced on each start, since
-# the IP can change.
+# Adds this sandbox's own hostname, FQDN and IP to NO_PROXY for every bash
+# command, through one line in the persistent environment file that is
+# replaced on each start.
 set -eu
 
 persistent_env_file=/etc/sandbox-persistent.sh

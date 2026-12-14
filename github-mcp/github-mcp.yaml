@@ -1,11 +1,8 @@
 # syntax=docker/sandbox-kit:3
 #
 # Replaces GitHub Copilot CLI's built-in GitHub MCP server with GitHub's MCP
-# server running inside the sandbox. The built-in server is hosted on a
-# githubcopilot.com host, so the sbx proxy authenticates it with the
-# `copilot` secret, which only reaches public repositories. The local server
-# calls api.github.com like gh does, so the proxy authenticates it with the
-# `github` secret and it reaches the same repositories as gh and git.
+# server running inside the sandbox, so it reaches the same repositories as
+# gh and git. The main README explains why the built-in one does not.
 schemaVersion: "3"
 kind: mixin
 displayName: GitHub MCP server

@@ -1,11 +1,8 @@
 # syntax=docker/sandbox-kit:3
 #
 # Makes GitHub work over HTTPS inside a sandbox while the host keeps using SSH.
-# Authentication comes from the host's stored `github` secret
-# (`sbx secret set github`), which the sbx proxy injects into requests to
-# GitHub; no token enters the sandbox. Store a fine-grained PAT limited to
-# the repositories the agent should write to there. Other public repositories
-# stay readable, and private ones outside the selection are inaccessible.
+# Authentication comes from the `github` sbx secret, which the sbx proxy
+# injects; no token enters the sandbox. The main README covers the token.
 schemaVersion: "3"
 kind: mixin
 displayName: GitHub over HTTPS

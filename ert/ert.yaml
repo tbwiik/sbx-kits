@@ -17,13 +17,7 @@ capabilities:
   - type: com.docker.sandbox/lifecycle@1
     config:
       startup:
-        # sbx routes HTTP(S) through its proxy and only exempts localhost.
-        # ert's client reaches its own local storage server by this sandbox's
-        # hostname and IP, so those requests go to the proxy and fail. Exempt
-        # only this sandbox's own addresses; the network policy still applies
-        # to all other traffic. The line goes into the file BASH_ENV sources
-        # before every bash command, and is rewritten on each start since the
-        # IP can change.
+        # On every start, since the IP can change.
         - description: Exempt this sandbox's own hostname and IP from the HTTP proxy
           command: exec /usr/local/bin/sbx-ert-configure-no-proxy
 
