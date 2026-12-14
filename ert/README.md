@@ -40,3 +40,14 @@ uv run pytest tests/ert/ui_tests/gui/test_export_dialog.py  # a GUI test passes
 - **The `actionlint` hook is skipped.** pre-commit would download a Go
   toolchain and build it, which needs access to the Go download hosts and
   several minutes. It only checks `.github/workflows`, and CI still runs it.
+
+## Known limitations
+
+- **Only processes started from a shell can reach the storage server.** The
+  sandbox's IP is known only once it runs, and kits can set environment
+  variables only when the sandbox is built, so the kit adds the addresses
+  through the file every bash and login shell reads. Programs started
+  without a shell, such as a test runner an editor connected to the sandbox
+  starts directly, do not get them, and ert fails as described above. Start
+  ert and its tests from a shell, or source `/etc/sandbox-persistent.sh`
+  first.

@@ -191,8 +191,9 @@ the `pre-commit` kit's pre-commit release with
   startup warning, shown while Copilot CLI is still connecting to the
   `github-mcp` kit's server. `/mcp` shows it as connected shortly after.
 
-The `pre-commit` kit's limitations are in
-[its README](pre-commit/README.md#known-limitations).
+The `pre-commit` and `ert` kits' limitations are in their READMEs
+([pre-commit](pre-commit/README.md#known-limitations),
+[ert](ert/README.md#known-limitations)).
 
 ## Contributing
 
