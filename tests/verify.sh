@@ -117,7 +117,7 @@ check_pre_commit() {
   }
   kit_release() {
     local version
-    version=$(cat /usr/local/share/sbx-pre-commit/version) &&
+    version=$(sed -n 's/.*pre-commit@\([0-9.]*\).*/\1/p' /usr/local/bin/pre-commit) &&
       pre-commit --version | grep -qx "pre-commit $version"
   }
   check "git uses the kit's hooks" eventually hooks_path

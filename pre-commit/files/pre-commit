@@ -1,5 +1,0 @@
-#!/bin/sh
-# pre-commit for the sandbox, at the release chosen when the kit was built.
-set -eu
-version=$(cat /usr/local/share/sbx-pre-commit/version)
-exec uvx "pre-commit@$version" "$@"
