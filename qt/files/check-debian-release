@@ -1,0 +1,19 @@
+#!/bin/sh
+# Runs once, when the sandbox is created. The kit's libraries come from one
+# Debian release and replace the sandbox base's copies of the same
+# libraries, so a different base release would get mismatched system
+# libraries. Stop creation with a clear message instead.
+set -eu
+
+version_id() {
+  sed -n 's/^VERSION_ID=//p' "$1" | tr -d '"'
+}
+
+kit=$(version_id /usr/local/share/sbx-qt/os-release)
+base=$(version_id /etc/os-release)
+
+if [ "$kit" != "$base" ]; then
+  echo "qt kit: its libraries come from Debian $kit, but the sandbox base is" \
+    "Debian ${base:-unknown}. Use a qt kit release built for the base." >&2
+  exit 1
+fi

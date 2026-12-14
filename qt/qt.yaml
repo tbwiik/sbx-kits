@@ -3,7 +3,8 @@
 # Makes PyQt6 applications and their tests run in a sandbox. Qt links against
 # system libraries the sandbox base image does not ship. The kit's layer
 # carries those libraries and a font, and points Qt at its offscreen
-# platform, since the sandbox has no display.
+# platform, since the sandbox has no display. Sandbox creation fails if the
+# sandbox base is a different Debian release than the libraries come from.
 schemaVersion: "3"
 kind: mixin
 displayName: Qt
@@ -15,6 +16,12 @@ description: >-
 provides: ["qt-system-libs@13"]
 
 capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Check that the sandbox base is the Debian release the libraries come from
+          command: exec /usr/local/bin/sbx-qt-check-debian-release
+
   - type: com.docker.sandbox/agent-context@2
     optional: true
     config:

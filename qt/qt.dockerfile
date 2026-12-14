@@ -19,8 +19,11 @@ RUN apt-get update \
         | while read -r path; do \
             if [ -L "$path" ] || [ -f "$path" ]; then echo "$path"; fi; \
         done | sort -u | xargs cp -a --parents -t /out \
-    && cp -a --parents /etc/fonts /out
+    && cp -a --parents /etc/fonts /out \
+    && mkdir -p /out/usr/local/share/sbx-qt \
+    && cp /etc/os-release /out/usr/local/share/sbx-qt/os-release
 
 FROM scratch
 COPY --from=qt-libs /out/ /
+COPY --chmod=0755 files/check-debian-release /usr/local/bin/sbx-qt-check-debian-release
 ENV QT_QPA_PLATFORM=offscreen

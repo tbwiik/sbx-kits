@@ -28,3 +28,8 @@ uv run --no-project --with PyQt6 python -c \
   are included, without the graphics drivers apt would pull in, and creation
   needs no package mirror. The files are not registered with dpkg, and they
   must come from the same Debian release as the sandbox base.
+- **Creating a sandbox fails if the Debian releases differ.** The kit's
+  libraries replace the base's copies, so on another release they could
+  break programs other than Qt. The kit records the release its libraries
+  come from, and checks it against the base once, when the sandbox is
+  created.
