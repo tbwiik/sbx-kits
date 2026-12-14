@@ -1,0 +1,30 @@
+#!/bin/sh
+# Runs on every sandbox start. Finds this sandbox's own hostname, FQDN and
+# IP, and makes every bash command add them to NO_PROXY via one line in the
+# persistent environment file. The line is replaced on each start, since
+# the IP can change.
+set -eu
+
+persistent_env_file=/etc/sandbox-persistent.sh
+no_proxy_script=/usr/local/share/sbx-ert/no-proxy.sh
+marker='# sbx-kit:ert'
+
+hostname=$(cat /proc/sys/kernel/hostname)
+fqdn=$(getent hosts "$hostname" | awk '{ print $2; exit }')
+# The source address the kernel would use for outbound traffic. Nothing is
+# sent; the destination only has to be routable.
+ip=$(ip -4 route get 10.255.255.255 2>/dev/null \
+  | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }')
+
+# Space-separated, without blanks or duplicates.
+addresses=$(printf '%s\n' "$hostname" "$fqdn" "$ip" \
+  | awk 'NF && !seen[$0]++' | paste -sd' ' -)
+[ -n "$addresses" ] || exit 0
+
+touch "$persistent_env_file"
+other_lines=$(grep -vF "$marker" "$persistent_env_file" || true)
+{
+  [ -z "$other_lines" ] || printf '%s\n' "$other_lines"
+  printf "_sbx_ert_addresses='%s'; . %s %s\n" \
+    "$addresses" "$no_proxy_script" "$marker"
+} > "$persistent_env_file"

@@ -27,23 +27,7 @@ capabilities:
         # before every bash command, and is rewritten on each start since the
         # IP can change.
         - description: Exempt this sandbox's own hostname and IP from the HTTP proxy
-          command: |
-            set -eu
-            file=/etc/sandbox-persistent.sh
-            tag='# sbx-kit:ert'
-            name=$(cat /proc/sys/kernel/hostname)
-            fqdn=$(getent hosts "$name" | awk '{ print $2; exit }')
-            ip=$(ip -4 route get 10.255.255.255 2>/dev/null \
-              | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }')
-            self=$(printf '%s\n' "$name" "$fqdn" "$ip" | awk 'NF && !seen[$0]++' | paste -sd, -)
-            [ -n "$self" ] || exit 0
-            touch "$file"
-            kept=$(grep -vF "$tag" "$file" || true)
-            {
-              [ -z "$kept" ] || printf '%s\n' "$kept"
-              printf 'case ",${NO_PROXY:-}," in *",%s,"*) ;; *) export NO_PROXY="${NO_PROXY:+$NO_PROXY,}%s" no_proxy="${no_proxy:+$no_proxy,}%s" ;; esac %s\n' \
-                "$name" "$self" "$self" "$tag"
-            } > "$file"
+          command: exec /usr/local/bin/sbx-ert-configure-no-proxy
 
   - type: com.docker.sandbox/agent-context@2
     optional: true
