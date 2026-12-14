@@ -17,6 +17,14 @@ projects hosted on GitHub, such as [equinor/ert](https://github.com/equinor/ert)
 SSH is blocked in sandboxes, which is why the `github-https` kit exists. If your
 remotes already use HTTPS, the rewrite does nothing.
 
+Each release is also published as images in two sets, so you can add many kits
+with a single `--kit`:
+
+| Set | Kits |
+| --- | --- |
+| [`ert-copilot`](sets/ert-copilot.yaml) | All of the above, for working on ert with Copilot CLI. |
+| [`python`](sets/python.yaml) | `github-https`, `uv` and `pre-commit`, for Python projects with any agent. |
+
 ## TL;DR
 
 1. Create two fine-grained GitHub tokens
@@ -24,23 +32,16 @@ remotes already use HTTPS, the rewrite does nothing.
    your account with only the Copilot Requests permission, and one for the
    repositories the agent works on, with Contents and Pull requests
    read/write.
-2. Store them, allow this repository as a kit source, and start the sandbox
-   from your ert checkout:
+2. Store them, allow this repository's images as a kit source, and start the
+   sandbox from your ert checkout:
 
 ```sh
 sbx secret set copilot           # paste the Copilot token
 sbx secret set github            # paste the repository token
-sbx settings set kit.allowedSources '["docker.io/","dhi.io/","github.com/tbwiik/sbx-kits"]'
+sbx settings set kit.allowedSources '["docker.io/","dhi.io/","ghcr.io/tbwiik/sbx-kits/"]'
 
 cd path/to/ert
-sbx run copilot \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=github-https" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=github-mcp" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=copilot-instructions" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=uv" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=pre-commit" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=qt" \
-  --kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.0.0&dir=ert"
+sbx run copilot --kit ghcr.io/tbwiik/sbx-kits/sets/ert-copilot:1.1.0
 ```
 
 The sections below explain each step.
@@ -119,8 +120,10 @@ restart. Remove a scoped one with
 
 By default sbx only loads remote kits from `docker.io/` and `dhi.io/`. The
 `sbx settings set kit.allowedSources` command from the [TL;DR](#tldr) adds
-this repository. It replaces the list, so include the entries you already
-have (`sbx settings get kit.allowedSources`).
+this repository's images on GitHub Container Registry. It replaces the list,
+so include the entries you already have (`sbx settings get
+kit.allowedSources`). To use kits straight from Git (see below), also add
+`github.com/tbwiik/sbx-kits`.
 
 Alternatively, clone the repository and pass local paths instead, e.g.
 `--kit ../sbx-kits/uv`. Local paths must start with `./` or `../`.
@@ -129,9 +132,19 @@ Alternatively, clone the repository and pass local paths instead, e.g.
 
 Run the `sbx run` command from the [TL;DR](#tldr) in your project checkout.
 
-- Leave out kits you do not need: `ert` is only for ert, `qt` only for
-  PyQt6 projects, and `copilot-instructions` and `github-mcp` only for
-  Copilot CLI. Other agents (e.g. `claude`) work with the remaining kits.
+- Pick the set that fits: `ert-copilot` for ert with Copilot CLI, `python`
+  for other Python projects or other agents (e.g. `claude`). Add kits a set
+  lacks with more `--kit` flags, e.g. the `copilot-instructions` and
+  `github-mcp` kits to the `python` set for Copilot CLI.
+- `latest` instead of a version (e.g. `sets/python:latest`) follows the
+  newest release.
+- Each kit is also published on its own, as
+  `ghcr.io/tbwiik/sbx-kits/<kit>:<version>`. `ert` is only for ert, `qt`
+  only for PyQt6 projects, and `copilot-instructions` and `github-mcp` only
+  for Copilot CLI.
+- A kit can also be built from this repository's source, e.g.
+  `--kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.1.0&dir=uv"`,
+  which needs `github.com/tbwiik/sbx-kits` in `kit.allowedSources`.
 - `github-https` also passes through your git `user.name` and `user.email`;
   without it, configure them in the sandbox.
 - Add `--name <name>` to choose the sandbox name.
@@ -182,7 +195,9 @@ The `uv` kit installs a pinned uv release. Choose another with
 `--kit-arg uv.version=<release>`. Likewise, choose the `github-mcp` kit's
 github-mcp-server release with `--kit-arg github-mcp.version=<release>`, and
 the `pre-commit` kit's pre-commit release with
-`--kit-arg pre-commit.version=<release>`.
+`--kit-arg pre-commit.version=<release>`. These versions are installed when
+the kit is built, so they can only be chosen for kits built from Git or a
+local path. Published images and sets come with the defaults.
 
 ## Known limitations
 
@@ -226,5 +241,24 @@ tests/smoke-test.sh [path/to/ert]
 
 To check an existing sandbox, run `tests/verify.sh [<kit>...]` inside it.
 
-To release, point the kit refs in the [TL;DR](#tldr) at the new version,
-commit, and tag that commit with the version.
+To release:
+
+1. Set the version, without the `v`, in each set under [`sets/`](sets/):
+   its `version:` and the tag of every `ref:`. A set can only list published
+   images, so its refs name the images the release itself publishes.
+2. Point the refs in the [TL;DR](#tldr) and [Create the
+   sandbox](#4-create-the-sandbox) at the new version.
+3. Commit, tag that commit with the version (e.g. `v1.2.0`), and push the
+   tag.
+
+The [release workflow](.github/workflows/release.yaml) then publishes every
+kit to `ghcr.io/<owner>/sbx-kits/<kit>` and every set to
+`ghcr.io/<owner>/sbx-kits/sets/<set>`, for amd64 and arm64, tagged with the
+version and `latest`. A pre-release tag (e.g. `v1.2.0-rc.1`) does not move
+`latest`. The workflow stops before publishing anything if a set names
+another version or registry. When the repository moves to another owner,
+change the owner in the sets' refs and the documented image references.
+
+New packages on GitHub Container Registry are private. After the first
+release, make each package public under the owner's **Packages → <package>
+→ Package settings → Change visibility**.
