@@ -1,10 +1,7 @@
 # syntax=docker/dockerfile:1
 #
-# The libraries PyQt6's Qt links against that the sandbox base lacks, plus a
-# font and its fontconfig setup. Only these packages' files are carried over,
-# not their dependencies: the rest (Mesa drivers, LLVM, X11 data) is not
-# needed by Qt's offscreen platform. The release must match the sandbox
-# base's Debian release.
+# Carries only the listed packages' files, not their dependencies (Mesa
+# drivers, LLVM, X11 data), which Qt's offscreen platform does not need.
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS qt-libs
 ARG PACKAGES="\
     libglib2.0-0t64 libdbus-1-3 libxkbcommon0 libatomic1 \
