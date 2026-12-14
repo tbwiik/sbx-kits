@@ -9,7 +9,8 @@ It:
 
 - adds the sandbox's own hostname and IP to `NO_PROXY`, so ert can reach its
   local storage server;
-- skips ert's `actionlint` pre-commit hook (`SKIP=actionlint`);
+- skips ert's `actionlint` pre-commit hook (`SKIP=actionlint`), which
+  matters only with the `pre-commit` kit;
 - tells the agent how to install ert and run its tests.
 
 It allows no network hosts.
