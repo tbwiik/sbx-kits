@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # Sourced before every bash command, after _sbx_ert_addresses is set to a
 # space-separated list of this sandbox's own addresses. Adds each address to
 # both NO_PROXY and no_proxy unless that variable already lists it, so

@@ -203,5 +203,16 @@ e.g. `docs: ...`, `feat(uv): ...`, `fix(ert): ...`.
 Check a kit with `sbx kit validate ./<kit>`, and try it by passing its local
 path to `--kit`.
 
+Before a release, run the smoke test on the host. It creates a throwaway
+sandbox from the kits in this checkout, checks inside it that each kit
+works, and removes it again. It needs the `copilot` and `github` secrets.
+Pass an ert checkout to also run one of ert's GUI tests:
+
+```sh
+tests/smoke-test.sh [path/to/ert]
+```
+
+To check an existing sandbox, run `tests/verify.sh [<kit>...]` inside it.
+
 To release, point the kit refs in the [TL;DR](#tldr) at the new version,
 commit, and tag that commit with the version.
