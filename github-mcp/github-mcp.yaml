@@ -17,6 +17,7 @@ licenses: [MIT]
 
 args:
   version:
+    # renovate: datasource=docker depName=ghcr.io/github/github-mcp-server
     default: "2.3.0"
     pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
     description: github-mcp-server release to install

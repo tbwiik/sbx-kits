@@ -17,6 +17,7 @@ licenses: [MIT]
 
 args:
   version:
+    # renovate: datasource=pypi depName=pre-commit
     default: "4.7.0"
     pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
     description: pre-commit release to run

@@ -5,7 +5,7 @@
 # not their dependencies: the rest (Mesa drivers, LLVM, X11 data) is not
 # needed by Qt's offscreen platform. The release must match the sandbox
 # base's Debian release.
-FROM debian:trixie-slim AS qt-libs
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS qt-libs
 ARG PACKAGES="\
     libglib2.0-0t64 libdbus-1-3 libxkbcommon0 libatomic1 \
     libgl1 libglx0 libegl1 libglvnd0 \

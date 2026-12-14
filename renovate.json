@@ -1,0 +1,23 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "semanticCommits": "enabled",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Kit argument defaults annotated with a renovate comment",
+      "managerFilePatterns": ["/^[^/]+/[^/]+\\.yaml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+default: \"(?<currentValue>[^\"]+)\""
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "actionlint image run by CI",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.yaml$/"],
+      "matchStrings": ["rhysd/actionlint:(?<currentValue>[0-9][^\\s]*)"],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "rhysd/actionlint"
+    }
+  ]
+}
