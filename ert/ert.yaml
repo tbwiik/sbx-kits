@@ -1,9 +1,7 @@
 # syntax=docker/sandbox-kit:3
 #
-# ert-specific setup on top of the qt kit, which makes ert's GUI and its
-# pytest setup (both import PyQt6) work. This kit lets ert reach its local
-# storage server past the HTTP proxy, and its image layer skips ert's
-# actionlint pre-commit hook.
+# ert-specific setup; the README explains it. Needs the qt kit (ert's GUI and
+# pytest setup import PyQt6) and the uv kit (installs ert, runs its tests).
 schemaVersion: "3"
 kind: mixin
 displayName: ert
@@ -13,7 +11,7 @@ description: >-
   ert.
 sourceUrl: https://github.com/equinor/ert
 
-requires: ["qt-system-libs"]
+requires: ["qt-system-libs", "uv"]
 
 capabilities:
   - type: com.docker.sandbox/lifecycle@1

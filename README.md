@@ -12,7 +12,7 @@ projects hosted on GitHub, such as [equinor/ert](https://github.com/equinor/ert)
 | [`uv`](uv/uv.yaml) | Installs `uv`/`uvx`, allows PyPI and the host uv downloads Python from, and keeps the project virtualenv out of the workspace (`UV_PROJECT_ENVIRONMENT=/home/agent/.venv`), so your host `.venv` is untouched. |
 | [`pre-commit`](pre-commit/README.md) | Runs the repository's pre-commit hooks on `git commit` in every repository in the sandbox, without writing to the workspace's `.git/hooks`, and puts `pre-commit` on PATH. Needs the `uv` kit. |
 | [`qt`](qt/README.md) | Ships the system libraries PyQt6 needs and runs Qt offscreen, so Qt code and GUI tests run in the sandbox. |
-| [`ert`](ert/README.md) | ert-specific setup: lets ert reach its local storage server past the proxy, skips its `actionlint` pre-commit hook, and tells the agent how to install and test ert. Needs the `qt` kit. |
+| [`ert`](ert/README.md) | ert-specific setup: lets ert reach its local storage server past the proxy, skips its `actionlint` pre-commit hook, and tells the agent how to install and test ert. Needs the `qt` and `uv` kits. |
 
 SSH is blocked in sandboxes, which is why the `github-https` kit exists. If your
 remotes already use HTTPS, the rewrite does nothing.

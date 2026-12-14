@@ -3,7 +3,7 @@
 Setup specific to [equinor/ert](https://github.com/equinor/ert) in a Docker
 Sandbox. See the [main README](../README.md) for setup. This kit needs the
 [`qt`](../qt/README.md) kit, which makes ert's GUI and its pytest setup
-load, and goes alongside the `github-https`, `uv` and `pre-commit` kits.
+load, and the `uv` kit, which installs ert and runs its tests.
 
 It:
 
