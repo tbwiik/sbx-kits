@@ -204,6 +204,11 @@ Check a kit with `sbx kit validate ./<kit>`, and try it by passing its local
 path to `--kit`. CI builds every kit for amd64 and arm64, which also
 validates its descriptor, and lints the scripts and workflows.
 
+Pinned versions (kit argument defaults, images, actions) are kept current by
+[Renovate](https://docs.renovatebot.com/), once its GitHub app is installed
+on the repository. A version that sets a kit argument's default is found
+through a `# renovate:` comment above it.
+
 Before a release, run the smoke test on the host. It creates a throwaway
 sandbox from the kits in this checkout, checks inside it that each kit
 works, and removes it again. It needs the `copilot` and `github` secrets.
