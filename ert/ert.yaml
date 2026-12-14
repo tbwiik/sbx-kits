@@ -33,7 +33,6 @@ capabilities:
           reads) so ert's client can reach its local storage server. If ert
           reports "None of the URLs provided for the ert storage server
           worked", check that `NO_PROXY` lists them rather than changing ert.
-          Processes not started from bash lack them; run ert from bash.
         - Install the project with all dependency groups so `pytest` and
           `pytest-qt` are available: `uv sync --all-groups`. Run tests with
           `uv run pytest tests/ert/...`.
