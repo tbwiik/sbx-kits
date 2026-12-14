@@ -1,0 +1,16 @@
+# syntax=docker/sandbox-kit:3
+#
+# The agent-independent kits for Python projects on GitHub, as one mixin.
+# Components must be published images; the release workflow publishes them
+# before it builds this set, so every ref names the release being built.
+schemaVersion: "3"
+kind: set
+displayName: Python on GitHub
+description: >-
+  GitHub over HTTPS, uv, and pre-commit hooks on commit, for any agent.
+version: "1.1.0"
+
+kits:
+  - ref: ghcr.io/tbwiik/sbx-kits/github-https:1.1.0
+  - ref: ghcr.io/tbwiik/sbx-kits/uv:1.1.0
+  - ref: ghcr.io/tbwiik/sbx-kits/pre-commit:1.1.0

@@ -1,0 +1,22 @@
+# syntax=docker/sandbox-kit:3
+#
+# Every kit in this repository, for working on ert with GitHub Copilot CLI,
+# as one mixin. Components must be published images; the release workflow
+# publishes them before it builds this set, so every ref names the release
+# being built.
+schemaVersion: "3"
+kind: set
+displayName: ert with Copilot CLI
+description: >-
+  Everything GitHub Copilot CLI needs to work on ert: GitHub over HTTPS and
+  its MCP server, uv, pre-commit, Qt, and the ert-specific setup.
+version: "1.1.0"
+
+kits:
+  - ref: ghcr.io/tbwiik/sbx-kits/github-https:1.1.0
+  - ref: ghcr.io/tbwiik/sbx-kits/github-mcp:1.1.0
+  - ref: ghcr.io/tbwiik/sbx-kits/copilot-instructions:1.1.0
+  - ref: ghcr.io/tbwiik/sbx-kits/uv:1.1.0
+  - ref: ghcr.io/tbwiik/sbx-kits/pre-commit:1.1.0
+  - ref: ghcr.io/tbwiik/sbx-kits/qt:1.1.0
+  - ref: ghcr.io/tbwiik/sbx-kits/ert:1.1.0
