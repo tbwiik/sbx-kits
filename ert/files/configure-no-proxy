@@ -11,8 +11,9 @@ marker='# sbx-kit:ert'
 
 hostname=$(cat /proc/sys/kernel/hostname)
 fqdn=$(getent hosts "$hostname" | awk '{ print $2; exit }')
-# The source address the kernel would use for outbound traffic. Nothing is
-# sent; the destination only has to be routable.
+# The source address the kernel would use for outbound traffic, found the
+# same way ert finds the IP it serves its storage on. Nothing is sent; the
+# destination only has to be routable.
 ip=$(ip -4 route get 10.255.255.255 2>/dev/null \
   | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }')
 
