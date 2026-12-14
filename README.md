@@ -129,6 +129,8 @@ Run the `sbx run` command from the [TL;DR](#tldr) in your project checkout.
 - Leave out kits you do not need: `ert` is only for ert, `qt` only for
   PyQt6 projects, and `copilot-instructions` and `github-mcp` only for
   Copilot CLI. Other agents (e.g. `claude`) work with the remaining kits.
+- `github-https` also passes through your git `user.name` and `user.email`;
+  without it, configure them in the sandbox.
 - Add `--name <name>` to choose the sandbox name.
 - Add `--clone` to give the agent a private clone instead of a read-write mount
   of your checkout.
