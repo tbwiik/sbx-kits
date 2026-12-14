@@ -268,6 +268,5 @@ version. The workflow stops before publishing anything if a set names
 another version or registry. When the repository moves to another owner,
 change the owner in the sets' refs and the documented image references.
 
-New packages on GitHub Container Registry are private. After the first
-release, make each package public under the owner's **Packages → <package>
-→ Package settings → Change visibility**.
+The packages are linked to this repository and take on its visibility, so
+they are public while the repository is.
