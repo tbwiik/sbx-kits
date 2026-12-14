@@ -155,7 +155,8 @@ git config core.hooksPath                     # /usr/local/share/sbx-pre-commit/
 pre-commit run --files <files>
 ```
 
-For Qt, see the [`qt` kit's README](qt/README.md#verify).
+For Qt, see the [`qt` kit's README](qt/README.md#verify). To check every
+kit at once, run [`tests/verify.sh`](tests/verify.sh) inside the sandbox.
 
 ## Network access
 
