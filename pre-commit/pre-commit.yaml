@@ -15,7 +15,16 @@ description: >-
 sourceUrl: https://github.com/pre-commit/pre-commit
 licenses: [MIT]
 
+args:
+  version:
+    default: "4.7.0"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: pre-commit release to run
+    buildArg: PRE_COMMIT_VERSION
+
 requires: ["uv"]
+
+provides: ["pre-commit@${{ kit.args.version }}"]
 
 capabilities:
   - type: com.docker.sandbox/network-policy@1

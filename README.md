@@ -174,7 +174,9 @@ contacted or was refused with `sbx policy log <name>`.
 
 The `uv` kit installs a pinned uv release. Choose another with
 `--kit-arg uv.version=<release>`. Likewise, choose the `github-mcp` kit's
-github-mcp-server release with `--kit-arg github-mcp.version=<release>`.
+github-mcp-server release with `--kit-arg github-mcp.version=<release>`, and
+the `pre-commit` kit's pre-commit release with
+`--kit-arg pre-commit.version=<release>`.
 
 ## Known limitations
 
