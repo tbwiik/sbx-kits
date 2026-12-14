@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  kits:
+    name: Build kits (${{ matrix.runner }})
+    # Sandboxes are linux/amd64 or, on Apple Silicon, linux/arm64.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The kit frontend each descriptor names validates the descriptor and
+      # builds its image with the default kit arguments.
+      - name: Build every kit
+        run: |
+          set -eu
+          for descriptor in */*.yaml; do
+            kit=$(dirname "$descriptor")
+            [ "$descriptor" = "$kit/$kit.yaml" ] || continue
+            echo "::group::$kit"
+            docker buildx build --progress=plain -f "$descriptor" "$kit"
+            echo "::endgroup::"
+          done
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: shellcheck
+        run: shellcheck -- tests/*.sh */files/*
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
