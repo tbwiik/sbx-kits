@@ -108,8 +108,11 @@ in your shell history. `sbx secret ls` shows what is already stored.
 
 These secrets are global, so every sandbox gets them. To give one sandbox
 other tokens, e.g. one per organization, add `--sandbox <name>`; a
-sandbox-scoped secret overrides the global one and takes effect in a running
-sandbox without a restart. Remove one with
+sandbox-scoped secret overrides the global one. A scoped secret reaches only
+that sandbox, so other sandboxes (including the smoke test's) still need the
+global ones. Secrets can be set, changed or removed at any time, also after
+the sandbox is created, and take effect in a running sandbox without a
+restart. Remove a scoped one with
 `sbx secret rm <service> --sandbox <name> -f`.
 
 ### 3. Allow this repository as a kit source
