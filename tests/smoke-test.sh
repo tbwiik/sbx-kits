@@ -9,7 +9,6 @@
 # to also run one of ert's GUI tests in it.
 set -eu
 
-kits="github-https github-mcp copilot-instructions uv pre-commit qt ert"
 name="sbx-kits-smoke-$$"
 repo=$(cd "$(dirname "$0")/.." && pwd)
 tmp=""
@@ -28,10 +27,15 @@ else
   workspace=$(cd "$tmp" && pwd)
 fi
 
+# A kit is a directory holding a descriptor of the same name.
 # sbx takes relative local kit paths only in the ./<kit> form.
 cd "$repo"
+kits=""
 set --
-for kit in $kits; do
+for descriptor in */*.yaml; do
+  kit=$(dirname "$descriptor")
+  [ "$descriptor" = "$kit/$kit.yaml" ] || continue
+  kits="$kits $kit"
   set -- "$@" --kit "./$kit"
 done
 

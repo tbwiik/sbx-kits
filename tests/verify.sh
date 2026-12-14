@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # Checks inside a sandbox that each kit works end to end. Run it in a
 # sandbox composed of the kits to check, from the workspace, with the kit
-# names as arguments (all kits by default). The smoke test runs it in a
-# fresh sandbox. Network checks need the `github` secret.
+# names as arguments (by default every kit in this checkout). The smoke test
+# runs it in a fresh sandbox. Network checks need the `github` secret.
 #
 # Startup hooks run alongside sbx exec, so checks on their results are
 # retried for a while.
 set -uo pipefail
 
-all_kits="github-https github-mcp copilot-instructions uv pre-commit qt ert"
 failures=0
 log=$(mktemp)
 scratch=$(mktemp -d)
@@ -153,7 +152,12 @@ check_ert() {
 }
 
 kits=("$@")
-[ "${#kits[@]}" -gt 0 ] || read -ra kits <<<"$all_kits"
+if [ "${#kits[@]}" -eq 0 ]; then
+  for descriptor in "$(dirname "$0")"/../*/*.yaml; do
+    kit=$(basename "$(dirname "$descriptor")")
+    [ "$(basename "$descriptor")" = "$kit.yaml" ] && kits+=("$kit")
+  done
+fi
 
 for kit in "${kits[@]}"; do
   echo "== $kit"
