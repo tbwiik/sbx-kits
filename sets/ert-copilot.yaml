@@ -10,13 +10,13 @@ displayName: ert with Copilot CLI
 description: >-
   Everything GitHub Copilot CLI needs to work on ert: GitHub over HTTPS and
   its MCP server, uv, pre-commit, Qt, and the ert-specific setup.
-version: "1.1.0"
+version: "1.1.1"
 
 kits:
-  - ref: ghcr.io/tbwiik/sbx-kits/github-https:1.1.0
-  - ref: ghcr.io/tbwiik/sbx-kits/github-mcp:1.1.0
-  - ref: ghcr.io/tbwiik/sbx-kits/copilot-instructions:1.1.0
-  - ref: ghcr.io/tbwiik/sbx-kits/uv:1.1.0
-  - ref: ghcr.io/tbwiik/sbx-kits/pre-commit:1.1.0
-  - ref: ghcr.io/tbwiik/sbx-kits/qt:1.1.0
-  - ref: ghcr.io/tbwiik/sbx-kits/ert:1.1.0
+  - ref: ghcr.io/tbwiik/sbx-kits/github-https:1.1.1
+  - ref: ghcr.io/tbwiik/sbx-kits/github-mcp:1.1.1
+  - ref: ghcr.io/tbwiik/sbx-kits/copilot-instructions:1.1.1
+  - ref: ghcr.io/tbwiik/sbx-kits/uv:1.1.1
+  - ref: ghcr.io/tbwiik/sbx-kits/pre-commit:1.1.1
+  - ref: ghcr.io/tbwiik/sbx-kits/qt:1.1.1
+  - ref: ghcr.io/tbwiik/sbx-kits/ert:1.1.1

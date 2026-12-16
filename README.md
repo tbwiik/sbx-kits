@@ -38,7 +38,7 @@ sbx secret set github --command 'gh auth token'
 sbx settings set kit.allowedSources '["docker.io/","dhi.io/","ghcr.io/tbwiik/sbx-kits/"]'
 
 cd path/to/ert
-sbx run copilot --kit ghcr.io/tbwiik/sbx-kits/sets/ert-copilot:1.1.0
+sbx run copilot --kit ghcr.io/tbwiik/sbx-kits/sets/ert-copilot:1.1.1
 ```
 
 The sections below explain each step.
@@ -130,7 +130,7 @@ Choosing kits:
   only for PyQt6 projects, and `copilot-instructions` and `github-mcp` only
   for Copilot CLI.
 - A kit can also be built from this repository's source, e.g.
-  `--kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.1.0&dir=uv"`,
+  `--kit "git+https://github.com/tbwiik/sbx-kits.git#ref=v1.1.1&dir=uv"`,
   which needs `github.com/tbwiik/sbx-kits` in `kit.allowedSources`.
 
 Other useful `sbx run` flags:

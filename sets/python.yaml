@@ -8,9 +8,9 @@ kind: set
 displayName: Python on GitHub
 description: >-
   GitHub over HTTPS, uv, and pre-commit hooks on commit, for any agent.
-version: "1.1.0"
+version: "1.1.1"
 
 kits:
-  - ref: ghcr.io/tbwiik/sbx-kits/github-https:1.1.0
-  - ref: ghcr.io/tbwiik/sbx-kits/uv:1.1.0
-  - ref: ghcr.io/tbwiik/sbx-kits/pre-commit:1.1.0
+  - ref: ghcr.io/tbwiik/sbx-kits/github-https:1.1.1
+  - ref: ghcr.io/tbwiik/sbx-kits/uv:1.1.1
+  - ref: ghcr.io/tbwiik/sbx-kits/pre-commit:1.1.1
