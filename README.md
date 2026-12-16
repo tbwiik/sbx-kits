@@ -7,7 +7,7 @@ projects hosted on GitHub, such as [equinor/ert](https://github.com/equinor/ert)
 | Kit | What it does |
 | --- | --- |
 | [`github-https`](github-https/github-https.yaml) | Rewrites SSH GitHub remotes (`git@github.com:…`, `ssh://git@github.com/…`) to HTTPS inside the sandbox, allows `github.com` and `api.github.com`, passes through your git `user.name` and `user.email` (without this kit, set them in the sandbox), and tells the agent to report GitHub errors as they are. Your host keeps using SSH. |
-| [`github-mcp`](github-mcp/github-mcp.yaml) | Replaces GitHub Copilot CLI's built-in GitHub MCP server with one running in the sandbox, so it has the same repository access as `gh`. Needs the `copilot-instructions` kit. |
+| [`github-mcp`](github-mcp/github-mcp.yaml) | Replaces GitHub Copilot CLI's built-in GitHub MCP server with one running in the sandbox, so it has the same repository access as `gh`. Only makes a difference with [fine-grained tokens](docs/credentials.md); harmless otherwise. Needs the `copilot-instructions` kit. |
 | [`copilot-instructions`](copilot-instructions/copilot-instructions.yaml) | Makes the other kits' agent guidance reach GitHub Copilot CLI, by naming the file it reads instructions from. Without it, Copilot CLI does not see that guidance. |
 | [`uv`](uv/uv.yaml) | Installs `uv`/`uvx`, allows PyPI and the host uv downloads Python from, and keeps the project virtualenv out of the workspace (`UV_PROJECT_ENVIRONMENT=/home/agent/.venv`), so your host `.venv` is untouched. |
 | [`pre-commit`](pre-commit/README.md) | Runs the repository's pre-commit hooks on `git commit` in every repository in the sandbox, without writing to the workspace's `.git/hooks`, and puts `pre-commit` on PATH. Needs the `uv` kit. |
@@ -27,17 +27,14 @@ with a single `--kit`:
 
 ## TL;DR
 
-1. Create two fine-grained GitHub tokens
-   ([details](#1-create-fine-grained-personal-access-tokens)): one owned by
-   your account with only the Copilot Requests permission, and one for the
-   repositories the agent works on, with Contents and Pull requests
-   read/write.
-2. Store them, allow this repository's images as a kit source, and start the
-   sandbox from your ert checkout:
+Log in with the GitHub CLI on the host, let sbx use its token, allow this
+repository's images as a kit source, and start the sandbox from your ert
+checkout:
 
 ```sh
-sbx secret set copilot           # paste the Copilot token
-sbx secret set github            # paste the repository token
+gh auth login                                 # if `gh auth status` says you are not logged in
+gh auth refresh -h github.com -s workflow     # optional: lets the agent push workflow changes
+sbx secret set github --command 'gh auth token'
 sbx settings set kit.allowedSources '["docker.io/","dhi.io/","ghcr.io/tbwiik/sbx-kits/"]'
 
 cd path/to/ert
@@ -48,76 +45,64 @@ The sections below explain each step.
 
 ## Requirements
 
-- `sbx` 0.51 or newer (tested with 0.55), logged in with `sbx login`.
-- A GitHub account.
+- `sbx` 0.51 or newer (tested with 0.57), logged in with `sbx login`.
+- A GitHub account with a Copilot licence.
+- The [GitHub CLI](https://cli.github.com/) (`gh`) on the host.
 
 ## Setup
 
-### 1. Create fine-grained personal access tokens
+### 1. Give sbx your GitHub credential
 
-sbx keeps two GitHub credentials apart, and its proxy picks one by the host
-a request goes to:
+```sh
+sbx secret set github --command 'gh auth token'
+```
 
-| sbx secret | Sent to | Used for |
-| --- | --- | --- |
-| `copilot` | `*.githubcopilot.com` | Copilot model requests, Copilot CLI's built-in GitHub MCP server |
-| `github` | `github.com`, `api.github.com` | git, `gh`, the `github-mcp` kit's MCP server |
+This stores the command, not the token: sbx runs `gh auth token` on the host
+when it needs the token (and again every 55 minutes), and its proxy adds the
+token to requests to GitHub and Copilot. The agent never sees the token.
+The one `github` secret covers Copilot model requests, git, `gh` and both
+GitHub MCP servers.
 
-The agent never sees either token. Two tokens keep Copilot usage and
-repository access apart, and are necessary when the repositories belong to
-an organization: the Copilot Requests
-permission is an account permission, which GitHub only offers on tokens
-owned by your user account, while a token for organization repositories must
-be owned by the organization. Copilot CLI's built-in GitHub MCP server is
-hosted on a `githubcopilot.com` host and so gets the Copilot token, which
-reaches public repositories only; the `github-mcp` kit replaces it with a
-server that uses the repository token.
+If you are not logged in with `gh` yet, run `gh auth login` and choose
+*GitHub.com* and *Login with a web browser*. For organizations that use
+SAML single sign-on, the browser login also authorizes
+the token for the organization.
 
-On GitHub: **Settings → Developer settings → Personal access tokens →
-Fine-grained tokens → Generate new token**.
+**What the agent can do with it.** The token is an OAuth token for the
+GitHub CLI app. It acts as you, within its scopes. `gh auth login` grants
+`repo`, `read:org` and `gist` by default; `gh auth status` shows the scopes
+you have. With those, the agent has the same access as you to every
+repository you can reach, public, private and in organizations: it can
+read, push, open and merge pull requests, and comment on issues, wherever
+you can. Branch protection and rulesets still apply. It is not full account
+access:
 
-**Copilot token**
+| You can, the token cannot | Scope to add, if needed |
+| --- | --- |
+| Push commits that change `.github/workflows` | `workflow` |
+| Change organization settings or teams | `admin:org` |
+| Delete repositories | `delete_repo` |
+| Publish packages | `write:packages` |
+| Change your password, two-factor settings or tokens | (not possible) |
 
-- **Resource owner:** your user account.
-- **Repository access:** *Public repositories* (read-only).
-- **Account permissions:** Copilot Requests: Read-only. It grants Copilot
-  usage only, not repository access.
+Add a scope with `gh auth refresh -h github.com -s <scope>`; the sbx secret
+picks it up the next time it runs `gh auth token`. Organizations can block
+OAuth apps; if `gh` cannot see an organization's repositories, an
+organization owner has to approve the GitHub CLI app.
 
-**Repository token**
+Because the agent can write to every repository you can, use this setup on
+your own machine for your own work. The sandbox mostly limits what the agent
+does locally: which files it can change and which hosts it can reach. What
+it does remotely, on GitHub, is limited only by the token. To limit the
+agent to selected repositories, use [fine-grained tokens](docs/credentials.md)
+instead.
 
-- **Resource owner:** the owner of the repositories: your user account for
-  your own repositories and forks, or the organization to work on its
-  repositories directly. Organizations may require an admin to approve the
-  token; it stays pending until then.
-- **Repository access:** *Only select repositories*.
-- **Repository permissions:**
-  - Contents: Read and write
-  - Pull requests: Read and write
-  - Actions: Read-only (lets the agent read CI logs)
-  - Workflows: Read and write, only if the agent should edit `.github/workflows`
-  - Issues: Read and write, optional
+The secret is global, so every sandbox gets it, and changes take effect in
+running sandboxes without a restart. `sbx secret ls` shows what is stored.
+Do not also store a `copilot` secret: sbx would send that one to Copilot
+instead (remove it with `sbx secret rm copilot -f`).
 
-The agent can push and open PRs only in the selected repositories. Other
-public repositories are read-only to it. Private repositories you did not
-select are not accessible at all; add them to the token if the agent needs
-to read them.
-
-### 2. Store the tokens in sbx
-
-Store them with the `sbx secret set` commands from the [TL;DR](#tldr). Paste
-the tokens at the prompt rather than passing `--token`, which records them
-in your shell history. `sbx secret ls` shows what is already stored.
-
-These secrets are global, so every sandbox gets them. To give one sandbox
-other tokens, e.g. one per organization, add `--sandbox <name>`; a
-sandbox-scoped secret overrides the global one. A scoped secret reaches only
-that sandbox, so other sandboxes (including the smoke test's) still need the
-global ones. Secrets can be set, changed or removed at any time, also after
-the sandbox is created, and take effect in a running sandbox without a
-restart. Remove a scoped one with
-`sbx secret rm <service> --sandbox <name> -f`.
-
-### 3. Allow this repository as a kit source
+### 2. Allow this repository as a kit source
 
 By default sbx only loads remote kits from `docker.io/` and `dhi.io/`. The
 `sbx settings set kit.allowedSources` command from the [TL;DR](#tldr) adds
@@ -129,7 +114,7 @@ kit.allowedSources`). To use kits straight from Git (see below), also add
 Alternatively, clone the repository and pass local paths instead, e.g.
 `--kit ../sbx-kits/uv`. Local paths must start with `./` or `../`.
 
-### 4. Create the sandbox
+### 3. Create the sandbox
 
 Run the `sbx run` command from the [TL;DR](#tldr) in your project checkout.
 `copilot` names the agent; use e.g. `claude` for another.
@@ -157,14 +142,14 @@ Other useful `sbx run` flags:
 Kits are applied only when a sandbox is created. To change an existing
 sandbox's kits, remove it with `sbx rm <name>` and run `sbx run` again.
 
-### 5. Verify
+### 4. Verify
 
 Inside the sandbox, run the checks for the kits you added:
 
 ```sh
 # github-https
 gh api user --jq .login                       # your login
-gh repo view <owner>/<repo>                   # repository token works
+gh repo view <owner>/<repo>                   # the token reaches the repository
 git remote -v                                 # https:// URLs
 git push --dry-run origin HEAD:sbx-test       # succeeds for a repository the token can write to
 git config user.email                         # your host git email
@@ -214,17 +199,14 @@ local path. Published images and sets come with the defaults.
 - **Linux arm64 wheels:** on Apple Silicon the sandbox is linux/aarch64. A
   locked dependency without a wheel for that platform makes
   `uv sync --locked` fail.
-- **Copilot "Connected Connectors could not be loaded":** a harmless startup
-  warning. Copilot's connector service rejects the Copilot token, which has
-  only the Copilot Requests permission. MCP servers, including the GitHub MCP
-  server, still work.
 - **Copilot "MCP servers: 1 still pending (github-mcp-server)":** a harmless
   startup warning, shown while Copilot CLI is still connecting to the
   `github-mcp` kit's server. `/mcp` shows it as connected shortly after.
 
 The `pre-commit` and `ert` kits' limitations are in their READMEs
 ([pre-commit](pre-commit/README.md#known-limitations),
-[ert](ert/README.md#known-limitations)).
+[ert](ert/README.md#known-limitations)), and those of the fine-grained
+token setup in [docs/credentials.md](docs/credentials.md#known-limitations).
 
 ## Contributing
 
@@ -242,7 +224,7 @@ through a `# renovate:` comment above it.
 
 Before a release, run the smoke test on the host. It creates a throwaway
 sandbox from the kits in this checkout, checks inside it that each kit
-works, and removes it again. It needs the `copilot` and `github` secrets.
+works, and removes it again. It needs the `github` secret.
 Pass an ert checkout to also run one of ert's GUI tests:
 
 ```sh
@@ -257,7 +239,7 @@ To release:
    its `version:` and the tag of every `ref:`. A set can only list published
    images, so its refs name the images the release itself publishes.
 2. Point the refs in the [TL;DR](#tldr) and [Create the
-   sandbox](#4-create-the-sandbox) at the new version.
+   sandbox](#3-create-the-sandbox) at the new version.
 3. Commit, tag that commit with the version (e.g. `v1.2.0`), and push the
    tag.
 

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Creates a throwaway sandbox from this checkout's kits, runs the checks in
 # verify.sh inside it, and removes the sandbox again. Run it on the host,
-# where sbx is installed and the `copilot` and `github` secrets are stored.
+# where sbx is installed and the `github` secret is stored.
 #
 # Usage: tests/smoke-test.sh [WORKSPACE]
 #

@@ -2,7 +2,7 @@
 #
 # Replaces GitHub Copilot CLI's built-in GitHub MCP server with GitHub's MCP
 # server running inside the sandbox, so it reaches the same repositories as
-# gh and git. The main README explains why the built-in one does not.
+# gh and git. docs/credentials.md explains when the built-in one does not.
 schemaVersion: "3"
 kind: mixin
 displayName: GitHub MCP server

@@ -2,7 +2,7 @@
 #
 # Makes GitHub work over HTTPS inside a sandbox while the host keeps using SSH.
 # Authentication comes from the `github` sbx secret, which the sbx proxy
-# injects; no token enters the sandbox. The main README covers the token.
+# injects; no token enters the sandbox. The main README covers the secret.
 schemaVersion: "3"
 kind: mixin
 displayName: GitHub over HTTPS
